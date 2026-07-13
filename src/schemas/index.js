@@ -1,0 +1,167 @@
+import { z } from "zod";
+
+export const loginSchema = z.object({
+  phone: z.string().min(1, "Phone is required"),
+  password: z.string().min(1, "Password is required"),
+});
+
+export const createShopSchema = z.object({
+  shopName: z.string().min(1, "Shop name is required"),
+  ownerName: z.string().min(1, "Owner name is required"),
+  phone: z.string().min(1, "Owner phone is required"),
+  marketName: z.string().min(1, "Market name is required"),
+  address: z.string().optional(),
+  monthlyFee: z.coerce.number().min(0).default(5000),
+  accessStartDate: z.string().min(1),
+  accessEndDate: z.string().min(1),
+  ownerPassword: z.string().min(4, "Password must be at least 4 characters"),
+  accessStatus: z.enum(["ACTIVE", "BLOCKED"]).default("BLOCKED"),
+});
+
+export const updateShopSchema = z.object({
+  shopName: z.string().min(1).optional(),
+  ownerName: z.string().min(1).optional(),
+  phone: z.string().min(1).optional(),
+  marketName: z.string().min(1).optional(),
+  address: z.string().optional(),
+  monthlyFee: z.coerce.number().min(0).optional(),
+  accessStatus: z.enum(["ACTIVE", "BLOCKED"]).optional(),
+  accessStartDate: z.string().optional(),
+  accessEndDate: z.string().optional(),
+});
+
+export const paymentSchema = z.object({
+  shopId: z.string().min(1),
+  amount: z.coerce.number().positive(),
+  paymentMonth: z.string().regex(/^\d{4}-\d{2}$/, "Use YYYY-MM"),
+  paymentDate: z.string().optional(),
+  paymentMethod: z.enum(["CASH", "JAZZCASH", "EASYPAISA", "BANK_TRANSFER"]),
+  note: z.string().optional(),
+  extendAccessDays: z.coerce.number().int().positive().optional().default(30),
+  activateAccess: z.boolean().optional().default(true),
+});
+
+export const brandSchema = z.object({
+  name: z.string().min(1, "Brand name is required"),
+});
+
+export const categorySchema = z.object({
+  name: z.string().min(1, "Category name is required"),
+});
+
+const sizeEnum = z.enum(["XS", "S", "M", "L", "XL", "XXL"]);
+
+export const variantInputSchema = z.object({
+  sku: z.string().optional().nullable(),
+  barcode: z.string().optional().nullable(),
+  color: z.string().optional().nullable(),
+  size: sizeEnum.optional().nullable(),
+  stockQuantity: z.coerce.number().min(0).default(0),
+  purchasePrice: z.coerce.number().min(0),
+  defaultSalePrice: z.coerce.number().min(0),
+  isActive: z.boolean().optional().default(true),
+});
+
+export const productSchema = z.object({
+  brandId: z.string().optional().nullable(),
+  categoryId: z.string().optional().nullable(),
+  articleNo: z.string().optional().nullable(),
+  productName: z.string().min(1, "Product name is required"),
+  description: z.string().optional().nullable(),
+  hasColor: z.boolean().default(false),
+  hasSize: z.boolean().default(false),
+  defaultPurchasePrice: z.coerce.number().min(0),
+  defaultSalePrice: z.coerce.number().min(0),
+  isActive: z.boolean().optional().default(true),
+  variants: z.array(variantInputSchema).min(1, "At least one variant required"),
+});
+
+export const stockInSchema = z.object({
+  productVariantId: z.string().min(1),
+  quantity: z.coerce.number().int().positive(),
+  note: z.string().optional(),
+});
+
+export const updateProductSchema = z.object({
+  id: z.string().min(1),
+  brandId: z.string().optional().nullable(),
+  categoryId: z.string().optional().nullable(),
+  articleNo: z.string().optional().nullable(),
+  productName: z.string().min(1).optional(),
+  description: z.string().optional().nullable(),
+  defaultPurchasePrice: z.coerce.number().min(0).optional(),
+  defaultSalePrice: z.coerce.number().min(0).optional(),
+  isActive: z.boolean().optional(),
+  hasColor: z.boolean().optional(),
+  hasSize: z.boolean().optional(),
+  removeVariantIds: z.array(z.string().min(1)).optional(),
+  variants: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        color: z.string().optional().nullable(),
+        size: sizeEnum.optional().nullable(),
+        stockQuantity: z.coerce.number().min(0).optional(),
+        purchasePrice: z.coerce.number().min(0).optional(),
+        defaultSalePrice: z.coerce.number().min(0).optional(),
+        isActive: z.boolean().optional(),
+      })
+    )
+    .optional(),
+});
+
+export const expenseSchema = z.object({
+  expenseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD"),
+  category: z.string().min(1, "Category is required"),
+  title: z.string().min(1, "Title is required"),
+  amount: z.coerce.number().min(0),
+  note: z.string().optional().nullable(),
+});
+
+export const updateExpenseSchema = z.object({
+  id: z.string().min(1),
+  expenseDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  category: z.string().min(1).optional(),
+  title: z.string().min(1).optional(),
+  amount: z.coerce.number().min(0).optional(),
+  note: z.string().optional().nullable(),
+});
+
+export const expenseCategorySchema = z.object({
+  name: z.string().min(1, "Category name is required"),
+});
+
+export const saleItemSchema = z.object({
+  productVariantId: z.string().min(1),
+  quantity: z.coerce.number().int().positive(),
+  finalUnitPrice: z.number().min(0, "Sale price must be 0 or more"),
+});
+
+export const createSaleSchema = z.object({
+  items: z.array(saleItemSchema).min(1),
+  discountAmount: z.coerce.number().min(0).default(0),
+  paymentMethod: z.enum([
+    "CASH",
+    "JAZZCASH",
+    "EASYPAISA",
+    "BANK_TRANSFER",
+    "CREDIT",
+  ]),
+  customerName: z.string().optional().nullable(),
+  customerPhone: z.string().optional().nullable(),
+  customerEmail: z
+    .union([z.string().email("Invalid email"), z.literal(""), z.null()])
+    .optional(),
+  /** Optional first installment when selling on credit */
+  amountPaidNow: z.coerce.number().min(0).optional().default(0),
+});
+
+export const addSalePaymentSchema = z.object({
+  id: z.string().min(1),
+  amount: z.coerce.number().positive("Amount must be greater than 0"),
+  paymentMethod: z.enum(["CASH", "JAZZCASH", "EASYPAISA", "BANK_TRANSFER"]),
+  note: z.string().optional().nullable(),
+});
