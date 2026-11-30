@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-
+s
 function monthEnd(d = new Date()) {
   return new Date(d.getFullYear(), d.getMonth() + 1, 0);
 }
@@ -26,7 +26,7 @@ export default function CreateShopPage() {
     shopName: "",
     ownerName: "",
     phone: "",
-    marketName: "Saddar Rex Center",
+    marketName: "Saddar Rio Center",
     address: "",
     monthlyFee: 5000,
     accessStartDate: today,

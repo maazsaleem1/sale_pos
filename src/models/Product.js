@@ -30,6 +30,7 @@ const ProductSchema = new mongoose.Schema(
 );
 
 ProductSchema.index({ shopId: 1, articleNo: 1 });
+ProductSchema.index({ shopId: 1, isActive: 1, createdAt: -1 });
 ProductSchema.index({ productName: "text", articleNo: "text" });
 ProductSchema.index({ brandId: 1 });
 ProductSchema.index({ categoryId: 1 });

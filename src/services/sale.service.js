@@ -264,9 +264,18 @@ export async function salesSummary(shopId, { from, to } = {}) {
     },
   ]);
 
-  const variants = await ProductVariant.find({ shopId, isActive: true })
-    .select("stockQuantity purchasePrice defaultSalePrice")
-    .lean();
+  const productIds = (
+    await Product.find({ shopId }).select("_id").lean()
+  ).map((p) => p._id);
+  const variants = productIds.length
+    ? await ProductVariant.find({
+        shopId,
+        isActive: true,
+        productId: { $in: productIds },
+      })
+        .select("stockQuantity purchasePrice defaultSalePrice")
+        .lean()
+    : [];
   const stockCostValue = variants.reduce(
     (s, v) => s + (v.stockQuantity || 0) * Number(v.purchasePrice || 0),
     0

@@ -40,6 +40,7 @@ const ProductVariantSchema = new mongoose.Schema(
 );
 
 ProductVariantSchema.index({ shopId: 1, productId: 1 });
+ProductVariantSchema.index({ shopId: 1, isActive: 1, stockQuantity: 1 });
 ProductVariantSchema.index({ barcode: 1 }, { sparse: true });
 ProductVariantSchema.index({ sku: 1 }, { sparse: true });
 ProductVariantSchema.index({ stockQuantity: 1 });

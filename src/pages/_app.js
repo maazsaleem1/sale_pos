@@ -13,7 +13,11 @@ const outfit = Outfit({
 
 export default function App({ Component, pageProps: { session, ...pageProps } }) {
   return (
-    <SessionProvider session={session}>
+    <SessionProvider
+      session={session}
+      refetchInterval={5 * 60}
+      refetchOnWindowFocus={false}
+    >
       <ThemeProvider>
         <LanguageProvider>
           <div className={`${outfit.variable} min-h-[100dvh] bg-background font-sans text-foreground antialiased`}>

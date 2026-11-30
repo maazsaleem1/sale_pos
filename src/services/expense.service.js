@@ -10,6 +10,14 @@ function parseDay(dateStr) {
   return { start, end, day: dateStr };
 }
 
+function assertRange(from, to) {
+  if (!from || !to) throw new Error("from and to dates are required");
+  parseDay(from);
+  parseDay(to);
+  if (from > to) throw new Error("From date must be before to date");
+  return { from, to };
+}
+
 export async function listExpensesByDate(shopId, dateStr) {
   const { start, end, day } = parseDay(dateStr);
   const expenses = await Expense.find({
@@ -25,7 +33,42 @@ export async function listExpensesByDate(shopId, dateStr) {
     .sort({ createdAt: -1 })
     .lean();
   const dayTotal = expenses.reduce((s, e) => s + (e.amount || 0), 0);
-  return { expenses, dayTotal, date: day };
+  return { expenses, dayTotal, total: dayTotal, date: day, from: day, to: day };
+}
+
+export async function listExpensesByRange(shopId, fromStr, toStr) {
+  const { from, to } = assertRange(fromStr, toStr);
+  const expenses = await Expense.find({
+    shopId,
+    expenseDay: { $gte: from, $lte: to },
+  })
+    .sort({ expenseDay: -1, createdAt: -1 })
+    .lean();
+  const total = expenses.reduce((s, e) => s + (e.amount || 0), 0);
+
+  const byDayMap = {};
+  for (const e of expenses) {
+    const day = e.expenseDay;
+    if (!byDayMap[day]) byDayMap[day] = { day, total: 0, count: 0 };
+    byDayMap[day].total += e.amount || 0;
+    byDayMap[day].count += 1;
+  }
+  const byDay = Object.values(byDayMap).sort((a, b) =>
+    a.day < b.day ? 1 : -1
+  );
+
+  return { expenses, total, from, to, byDay };
+}
+
+export async function listExpensesByMonth(shopId, year, month) {
+  const y = Number(year);
+  const m = Number(month);
+  if (!y || m < 1 || m > 12) throw new Error("Invalid year or month");
+  const from = `${y}-${String(m).padStart(2, "0")}-01`;
+  const lastDay = new Date(y, m, 0).getDate();
+  const to = `${y}-${String(m).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+  const data = await listExpensesByRange(shopId, from, to);
+  return { ...data, year: y, month: m };
 }
 
 export async function createExpense(shopId, userId, data) {

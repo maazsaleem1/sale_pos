@@ -48,6 +48,8 @@ const SaleItemSchema = new mongoose.Schema(
 SaleItemSchema.index({ saleId: 1 });
 SaleItemSchema.index({ productVariantId: 1 });
 SaleItemSchema.index({ createdAt: 1 });
+SaleItemSchema.index({ shopId: 1, productId: 1 });
+SaleItemSchema.index({ shopId: 1, createdAt: -1 });
 
 export default mongoose.models.SaleItem ||
   mongoose.model("SaleItem", SaleItemSchema);

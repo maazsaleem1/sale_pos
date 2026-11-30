@@ -27,6 +27,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 
@@ -43,6 +44,7 @@ export default function EditProductPage({ shopAccessOk }) {
   const [loading, setLoading] = useState(false);
   const [hasColor, setHasColor] = useState(false);
   const [hasSize, setHasSize] = useState(false);
+  const [removeVariantTarget, setRemoveVariantTarget] = useState(null);
   const [form, setForm] = useState({
     productName: "",
     articleNo: "",
@@ -200,20 +202,17 @@ export default function EditProductPage({ shopAccessOk }) {
     if (variants.length <= 1) {
       return toast.error(t("keepOneVariant"));
     }
-    if (
-      !confirm(
-        t("confirmRemoveVariant", {
-          color: v.color || "-",
-          size: v.size || "-",
-        })
-      )
-    ) {
-      return;
-    }
+    setRemoveVariantTarget(v);
+  }
+
+  function confirmRemoveVariant() {
+    const v = removeVariantTarget;
+    if (!v) return;
     if (!v.isNew) {
       setRemovedIds((ids) => [...ids, v.id]);
     }
     setVariants((list) => list.filter((row) => row.id !== v.id));
+    setRemoveVariantTarget(null);
   }
 
   async function onSave(e) {
@@ -522,6 +521,20 @@ export default function EditProductPage({ shopAccessOk }) {
           </Link>
         </div>
       </form>
+
+      <ConfirmDialog
+        open={!!removeVariantTarget}
+        onOpenChange={(open) => {
+          if (!open) setRemoveVariantTarget(null);
+        }}
+        title={t("removeVariantTitle")}
+        description={t("confirmRemoveVariant", {
+          color: removeVariantTarget?.color || "-",
+          size: removeVariantTarget?.size || "-",
+        })}
+        confirmLabel={t("remove")}
+        onConfirm={confirmRemoveVariant}
+      />
     </AppShell>
   );
 }

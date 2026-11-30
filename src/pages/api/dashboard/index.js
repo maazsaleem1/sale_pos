@@ -31,70 +31,88 @@ export default async function handler(req, res) {
   const todayStart = startOfDay();
   const monthStart = startOfMonth();
 
-  const [todayAgg] = await Sale.aggregate([
-    { $match: { shopId: oid, createdAt: { $gte: todayStart } } },
-    { $group: { _id: null, total: { $sum: "$total" }, count: { $sum: 1 } } },
-  ]);
-  const [monthAgg] = await Sale.aggregate([
-    { $match: { shopId: oid, createdAt: { $gte: monthStart } } },
-    { $group: { _id: null, total: { $sum: "$total" }, count: { $sum: 1 } } },
-  ]);
-
-  const [creditAgg] = await Sale.aggregate([
-    {
-      $match: {
-        shopId: oid,
-        paymentStatus: { $in: ["UNPAID", "PARTIAL"] },
-      },
-    },
-    {
-      $group: {
-        _id: null,
-        outstanding: {
-          $sum: { $subtract: ["$total", { $ifNull: ["$amountPaid", 0] }] },
+  const [
+    [todayAgg],
+    [monthAgg],
+    [creditAgg],
+    activeProducts,
+    recentInvoices,
+    topProducts,
+  ] = await Promise.all([
+    Sale.aggregate([
+      { $match: { shopId: oid, createdAt: { $gte: todayStart } } },
+      { $group: { _id: null, total: { $sum: "$total" }, count: { $sum: 1 } } },
+    ]),
+    Sale.aggregate([
+      { $match: { shopId: oid, createdAt: { $gte: monthStart } } },
+      { $group: { _id: null, total: { $sum: "$total" }, count: { $sum: 1 } } },
+    ]),
+    Sale.aggregate([
+      {
+        $match: {
+          shopId: oid,
+          paymentStatus: { $in: ["UNPAID", "PARTIAL"] },
         },
-        count: { $sum: 1 },
       },
-    },
+      {
+        $group: {
+          _id: null,
+          outstanding: {
+            $sum: {
+              $subtract: ["$total", { $ifNull: ["$amountPaid", 0] }],
+            },
+          },
+          count: { $sum: 1 },
+        },
+      },
+    ]),
+    Product.find({ shopId, isActive: true }).select("_id").lean(),
+    Sale.find({ shopId }).sort({ createdAt: -1 }).limit(8).lean(),
+    SaleItem.aggregate([
+      { $match: { shopId: oid, createdAt: { $gte: monthStart } } },
+      {
+        $group: {
+          _id: "$productId",
+          name: { $first: "$productSnapshot.productName" },
+          qty: { $sum: "$quantity" },
+          revenue: { $sum: "$lineTotal" },
+        },
+      },
+      { $sort: { qty: -1 } },
+      { $limit: 5 },
+    ]),
   ]);
 
-  const totalProducts = await Product.countDocuments({ shopId, isActive: true });
-  const variants = await ProductVariant.find({ shopId, isActive: true })
-    .select("stockQuantity purchasePrice")
-    .lean();
+  const activeProductIds = activeProducts.map((p) => p._id);
+  const totalProducts = activeProductIds.length;
+
+  // Stock + low-stock in parallel (only for existing active products)
+  const [variants, lowStock] = activeProductIds.length
+    ? await Promise.all([
+        ProductVariant.find({
+          shopId,
+          isActive: true,
+          productId: { $in: activeProductIds },
+        })
+          .select("stockQuantity purchasePrice")
+          .lean(),
+        ProductVariant.find({
+          shopId,
+          isActive: true,
+          productId: { $in: activeProductIds },
+          stockQuantity: { $lte: 5 },
+        })
+          .populate("productId", "productName articleNo")
+          .limit(8)
+          .lean(),
+      ])
+    : [[], []];
+
   const stockQty = variants.reduce((s, v) => s + (v.stockQuantity || 0), 0);
   const stockCostValue = variants.reduce(
     (s, v) => s + (v.stockQuantity || 0) * Number(v.purchasePrice || 0),
     0
   );
-
-  const lowStock = await ProductVariant.find({
-    shopId,
-    isActive: true,
-    stockQuantity: { $lte: 5 },
-  })
-    .populate("productId", "productName articleNo")
-    .limit(8)
-    .lean();
-
-  const recentInvoices = await Sale.find({ shopId })
-    .sort({ createdAt: -1 })
-    .limit(8)
-    .lean();
-
-  const topProducts = await SaleItem.aggregate([
-    { $match: { shopId: oid, createdAt: { $gte: monthStart } } },
-    {
-      $group: {
-        _id: "$productId",
-        name: { $first: "$productSnapshot.productName" },
-        qty: { $sum: "$quantity" },
-        revenue: { $sum: "$lineTotal" },
-      },
-    },
-    { $sort: { qty: -1 } },
-    { $limit: 5 },
-  ]);
 
   return res.json({
     todaySales: todayAgg?.total || 0,

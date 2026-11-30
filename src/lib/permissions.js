@@ -45,8 +45,26 @@ export async function requireShopOwner(req, res) {
     return { error: { status: 403, message: "No shop assigned" } };
   }
 
+  // Trust recent JWT access check (refreshed ~every 60s in auth.js).
+  // Avoids an extra Shop.findById on every API call.
+  if (session.user.shopAccessOk === true) {
+    return { session };
+  }
+  if (session.user.shopAccessOk === false) {
+    return {
+      error: {
+        status: 403,
+        message:
+          "Your POS access is currently disabled. Please contact admin.",
+        code: "SHOP_ACCESS_DISABLED",
+      },
+    };
+  }
+
   await connectDB();
-  const shop = await Shop.findById(session.user.shopId);
+  const shop = await Shop.findById(session.user.shopId)
+    .select("accessStatus accessEndDate shopName")
+    .lean();
   if (!shop) {
     return { error: { status: 403, message: "Shop not found" } };
   }

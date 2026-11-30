@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/router";
 import { toast } from "sonner";
+import {
+  Package,
+  Plus,
+  Search,
+  ShoppingCart,
+  Trash2,
+} from "lucide-react";
 import { AppShell, AccessBlocked, formatPKR } from "@/components/layout/AppShell";
 import { requirePageSession } from "@/lib/page-auth";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -15,20 +23,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 
 const PAY_METHODS = [
   "CASH",
@@ -61,7 +62,7 @@ export default function PosPage({ shopAccessOk }) {
   const [pickQty, setPickQty] = useState("1");
 
   const loadProducts = useCallback(async () => {
-    const res = await fetch("/api/products");
+    const res = await fetch("/api/products?lite=1");
     const data = await res.json();
     setProducts(data.products || []);
   }, []);
@@ -297,172 +298,279 @@ export default function PosPage({ shopAccessOk }) {
 
   return (
     <AppShell title={t("pos")}>
-      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <div className="space-y-3 rounded-lg border border-border bg-card p-4">
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Input
-              placeholder={t("searchProducts")}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <Select
-              value={brandId || "__all"}
-              onValueChange={(v) => setBrandId(v === "__all" ? "" : String(v))}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder={t("brand")}>
-                  {brandId
-                    ? brands.find((b) => String(b._id) === brandId)?.name ||
-                      t("brand")
-                    : t("allBrands")}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__all">{t("allBrands")}</SelectItem>
-                {brands.map((b) => (
-                  <SelectItem key={String(b._id)} value={String(b._id)}>
-                    {b.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+      <div className="mb-4">
+        <p className="text-sm text-muted-foreground">{t("posSubtitle")}</p>
+      </div>
 
-          <div className="max-h-[60vh] overflow-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("product")}</TableHead>
-                  <TableHead>{t("variants")}</TableHead>
-                  <TableHead>{t("stock")}</TableHead>
-                  <TableHead>{t("price")}</TableHead>
-                  <TableHead></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {productRows.map((p) => (
-                  <TableRow key={p._id}>
-                    <TableCell>
-                      <div className="font-medium">{p.productName}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {p.articleNo || "-"}
-                        {p.brandId?.name ? ` / ${p.brandId.name}` : ""}
-                      </div>
-                    </TableCell>
-                    <TableCell>{p.variants.length}</TableCell>
-                    <TableCell className="tabular-nums">{p.totalStock}</TableCell>
-                    <TableCell>{formatPKR(p.defaultSalePrice)}</TableCell>
-                    <TableCell>
-                      <Button
-                        size="sm"
-                        disabled={p.totalStock < 1}
-                        onClick={() => openPicker(p)}
-                      >
-                        {t("add")}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </div>
-
-        <div className="space-y-3 rounded-lg border border-border bg-card p-4">
-          <h2 className="text-sm font-semibold">{t("cart")}</h2>
-          <div className="max-h-[40vh] space-y-3 overflow-auto">
-            {cart.map((c) => (
-              <div
-                key={c.productVariantId}
-                className="rounded-md border border-border p-3"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-medium">{c.productName}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {c.articleNo || "-"} / {c.color || "-"} / {c.size || "-"}
-                    </p>
-                  </div>
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    onClick={() => removeCart(c.productVariantId)}
-                  >
-                    {t("remove")}
-                  </Button>
-                </div>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <div className="space-y-1">
-                    <Label className="text-xs">{t("qty")}</Label>
-                    <Input
-                      type="number"
-                      min={1}
-                      value={c.quantity}
-                      onChange={(e) =>
-                        updateCart(c.productVariantId, {
-                          quantity: Math.max(1, Number(e.target.value) || 1),
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">{t("salePriceManual")}</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      step="1"
-                      inputMode="decimal"
-                      placeholder={t("enterPrice")}
-                      value={c.finalUnitPrice}
-                      onChange={(e) =>
-                        updateCart(c.productVariantId, {
-                          finalUnitPrice: e.target.value,
-                        })
-                      }
-                    />
-                  </div>
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t("listed")} {formatPKR(c.originalUnitPrice)}
-                  {parseSalePrice(c.finalUnitPrice) !== null
-                    ? ` · Line ${formatPKR(c.quantity * parseSalePrice(c.finalUnitPrice))}`
-                    : ` · ${t("typeBargainPrice")}`}
+      <div className="grid gap-4 xl:grid-cols-[1.45fr_1fr]">
+        {/* Catalog */}
+        <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+          <div className="border-b border-border bg-muted/30 px-4 py-3">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">
+                  {t("products")}
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  {productRows.length} {t("products").toLowerCase()}
                 </p>
               </div>
-            ))}
-            {!cart.length ? (
-              <p className="text-sm text-muted-foreground">{t("noItemsYet")}</p>
-            ) : null}
-          </div>
-
-          <div className="space-y-2 border-t border-border pt-3">
-            <div className="space-y-1">
-              <Label>{t("discount")}</Label>
-              <Input
-                type="number"
-                min={0}
-                value={discountAmount}
-                onChange={(e) => setDiscountAmount(e.target.value)}
-              />
             </div>
-            <div className="space-y-1">
-              <Label>{t("payment")}</Label>
-              <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-                <SelectTrigger className="w-full">
-                  <SelectValue>
-                    {paymentMethod === "CREDIT"
-                      ? t("paymentCredit")
-                      : paymentMethod}
+            <div className="grid gap-2 sm:grid-cols-[1fr_180px]">
+              <div className="relative">
+                <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  className="h-10 ps-9"
+                  placeholder={t("searchProducts")}
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                />
+              </div>
+              <Select
+                value={brandId || "__all"}
+                onValueChange={(v) =>
+                  setBrandId(v === "__all" ? "" : String(v))
+                }
+              >
+                <SelectTrigger className="h-10 w-full">
+                  <SelectValue placeholder={t("brand")}>
+                    {brandId
+                      ? brands.find((b) => String(b._id) === brandId)?.name ||
+                        t("brand")
+                      : t("allBrands")}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {PAY_METHODS.map((m) => (
-                    <SelectItem key={m} value={m}>
-                      {m === "CREDIT" ? t("paymentCredit") : m}
+                  <SelectItem value="__all">{t("allBrands")}</SelectItem>
+                  {brands.map((b) => (
+                    <SelectItem key={String(b._id)} value={String(b._id)}>
+                      {b.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+          </div>
+
+          <div className="hidden grid-cols-[1fr_72px_88px_110px_88px] gap-3 border-b border-border px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:grid">
+            <span>{t("product")}</span>
+            <span>{t("variants")}</span>
+            <span>{t("stock")}</span>
+            <span>{t("price")}</span>
+            <span className="text-end">{t("actions")}</span>
+          </div>
+
+          <div className="max-h-[62vh] divide-y divide-border overflow-auto">
+            {productRows.length === 0 ? (
+              <div className="px-4 py-16 text-center">
+                <Package className="mx-auto size-8 text-muted-foreground/50" />
+                <p className="mt-3 text-sm font-medium text-foreground">
+                  {t("noProductsYet")}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("noProductsHint")}
+                </p>
+              </div>
+            ) : null}
+            {productRows.map((p) => {
+              const out = p.totalStock < 1;
+              const low = !out && p.totalStock <= 5;
+              return (
+                <div
+                  key={p._id}
+                  className="grid grid-cols-1 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:grid-cols-[1fr_72px_88px_110px_88px]"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                      <Package className="size-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-foreground">
+                        {p.productName}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {[p.articleNo, p.brandId?.name]
+                          .filter(Boolean)
+                          .join(" · ") || "—"}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-sm tabular-nums text-muted-foreground">
+                    <span className="sm:hidden text-xs uppercase tracking-wide">
+                      {t("variants")}:{" "}
+                    </span>
+                    {p.variants.length}
+                  </div>
+                  <div>
+                    <Badge
+                      variant={out ? "destructive" : low ? "outline" : "secondary"}
+                      className="tabular-nums"
+                    >
+                      {p.totalStock}
+                    </Badge>
+                  </div>
+                  <div className="text-sm font-semibold tabular-nums" dir="ltr">
+                    {formatPKR(p.defaultSalePrice)}
+                  </div>
+                  <div className="flex justify-end">
+                    <Button
+                      size="sm"
+                      disabled={out}
+                      className={cn(
+                        "min-w-[72px]",
+                        !out &&
+                          "bg-emerald-600 text-white hover:bg-emerald-600/90"
+                      )}
+                      onClick={() => openPicker(p)}
+                    >
+                      <Plus className="size-3.5" />
+                      {t("add")}
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Cart */}
+        <section className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+          <div className="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-3">
+            <div className="flex items-center gap-2">
+              <div className="flex size-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                <ShoppingCart className="size-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold">{t("cart")}</h2>
+                <p className="text-xs text-muted-foreground">
+                  {cart.length} {t("itemsInCart")}
+                </p>
+              </div>
+            </div>
+            {cart.length ? (
+              <Badge variant="secondary" className="tabular-nums" dir="ltr">
+                {formatPKR(total)}
+              </Badge>
+            ) : null}
+          </div>
+
+          <div className="max-h-[36vh] flex-1 space-y-2 overflow-auto p-3">
+            {cart.map((c) => {
+              const linePrice = parseSalePrice(c.finalUnitPrice);
+              return (
+                <div
+                  key={c.productVariantId}
+                  className="rounded-xl border border-border bg-background p-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">
+                        {c.productName}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {[c.articleNo, c.color, c.size]
+                          .filter(Boolean)
+                          .join(" · ") || "—"}
+                      </p>
+                    </div>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      className="shrink-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950"
+                      onClick={() => removeCart(c.productVariantId)}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <Label className="text-xs">{t("qty")}</Label>
+                      <Input
+                        type="number"
+                        min={1}
+                        className="h-9"
+                        value={c.quantity}
+                        onChange={(e) =>
+                          updateCart(c.productVariantId, {
+                            quantity: Math.max(
+                              1,
+                              Number(e.target.value) || 1
+                            ),
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">{t("salePriceManual")}</Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        step="1"
+                        inputMode="decimal"
+                        className="h-9"
+                        placeholder={t("enterPrice")}
+                        value={c.finalUnitPrice}
+                        onChange={(e) =>
+                          updateCart(c.productVariantId, {
+                            finalUnitPrice: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+                  <p className="mt-1.5 text-xs text-muted-foreground" dir="ltr">
+                    {t("listed")} {formatPKR(c.originalUnitPrice)}
+                    {linePrice !== null
+                      ? ` · ${formatPKR(c.quantity * linePrice)}`
+                      : ` · ${t("typeBargainPrice")}`}
+                  </p>
+                </div>
+              );
+            })}
+            {!cart.length ? (
+              <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
+                <ShoppingCart className="size-8 text-muted-foreground/40" />
+                <p className="mt-3 text-sm text-muted-foreground">
+                  {t("noItemsYet")}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("posCartHint")}
+                </p>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="space-y-3 border-t border-border bg-muted/20 p-4">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label>{t("discount")}</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  className="h-9"
+                  value={discountAmount}
+                  onChange={(e) => setDiscountAmount(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>{t("payment")}</Label>
+                <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+                  <SelectTrigger className="h-9 w-full">
+                    <SelectValue>
+                      {paymentMethod === "CREDIT"
+                        ? t("paymentCredit")
+                        : paymentMethod}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PAY_METHODS.map((m) => (
+                      <SelectItem key={m} value={m}>
+                        {m === "CREDIT" ? t("paymentCredit") : m}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <div className="space-y-1">
               <Label>
@@ -471,46 +579,56 @@ export default function PosPage({ shopAccessOk }) {
                   : t("customerOptional")}
               </Label>
               <Input
+                className="h-9"
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
                 placeholder={
-                  paymentMethod === "CREDIT" ? t("customerNameHint") : t("customerName")
+                  paymentMethod === "CREDIT"
+                    ? t("customerNameHint")
+                    : t("customerName")
                 }
               />
             </div>
-            <div className="space-y-1">
-              <Label>
-                {paymentMethod === "CREDIT"
-                  ? t("customerPhoneRequiredLabel")
-                  : t("customerPhone")}
-              </Label>
-              <Input
-                type="tel"
-                inputMode="tel"
-                value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value)}
-                placeholder="03XXXXXXXXX"
-                dir="ltr"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label>{t("customerEmail")}</Label>
-              <Input
-                type="email"
-                value={customerEmail}
-                onChange={(e) => setCustomerEmail(e.target.value)}
-                placeholder="name@email.com"
-                dir="ltr"
-              />
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label>
+                  {paymentMethod === "CREDIT"
+                    ? t("customerPhoneRequiredLabel")
+                    : t("customerPhone")}
+                </Label>
+                <Input
+                  type="tel"
+                  inputMode="tel"
+                  className="h-9"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="03XXXXXXXXX"
+                  dir="ltr"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>{t("customerEmail")}</Label>
+                <Input
+                  type="email"
+                  className="h-9"
+                  value={customerEmail}
+                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  placeholder="name@email.com"
+                  dir="ltr"
+                />
+              </div>
             </div>
             {paymentMethod === "CREDIT" ? (
               <>
-                <p className="text-xs text-amber-600">{t("creditHint")}</p>
+                <p className="text-xs text-amber-600 dark:text-amber-400">
+                  {t("creditHint")}
+                </p>
                 <div className="space-y-1">
                   <Label>{t("paidNowOptional")}</Label>
                   <Input
                     type="number"
                     min={0}
+                    className="h-9"
                     value={amountPaidNow}
                     onChange={(e) => setAmountPaidNow(e.target.value)}
                     placeholder="e.g. 1000"
@@ -518,23 +636,29 @@ export default function PosPage({ shopAccessOk }) {
                 </div>
               </>
             ) : null}
-            <div className="flex justify-between text-sm">
-              <span>{t("subtotal")}</span>
-              <span>{formatPKR(subtotal)}</span>
-            </div>
-            <div className="flex justify-between text-base font-semibold">
-              <span>{t("total")}</span>
-              <span>{formatPKR(total)}</span>
+            <div className="space-y-1 rounded-xl border border-border bg-background p-3">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">{t("subtotal")}</span>
+                <span className="tabular-nums" dir="ltr">
+                  {formatPKR(subtotal)}
+                </span>
+              </div>
+              <div className="flex justify-between text-base font-semibold">
+                <span>{t("total")}</span>
+                <span className="tabular-nums" dir="ltr">
+                  {formatPKR(total)}
+                </span>
+              </div>
             </div>
             <Button
-              className="w-full"
+              className="h-11 w-full bg-emerald-600 text-white hover:bg-emerald-600/90"
               disabled={saving || !cart.length || !allPricesEntered}
               onClick={completeSale}
             >
               {saving ? t("saving") : t("completeSale")}
             </Button>
           </div>
-        </div>
+        </section>
       </div>
 
       <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>

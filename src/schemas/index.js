@@ -105,7 +105,7 @@ export const updateProductSchema = z.object({
         purchasePrice: z.coerce.number().min(0).optional(),
         defaultSalePrice: z.coerce.number().min(0).optional(),
         isActive: z.boolean().optional(),
-      })
+      }),
     )
     .optional(),
 });
@@ -165,3 +165,13 @@ export const addSalePaymentSchema = z.object({
   paymentMethod: z.enum(["CASH", "JAZZCASH", "EASYPAISA", "BANK_TRANSFER"]),
   note: z.string().optional().nullable(),
 });
+
+export const changePasswordSchema = z
+  .object({
+    newPassword: z.string().min(4, "Password must be at least 4 characters"),
+    confirmPassword: z.string().min(1, "Confirm password is required"),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });

@@ -3,6 +3,8 @@ import { requireShopOwner, jsonError, parseBody } from "@/lib/permissions";
 import { expenseSchema, updateExpenseSchema } from "@/schemas";
 import {
   listExpensesByDate,
+  listExpensesByRange,
+  listExpensesByMonth,
   createExpense,
   updateExpense,
   deleteExpense,
@@ -25,8 +27,24 @@ export default async function handler(req, res) {
   const userId = auth.session.user.id;
 
   if (req.method === "GET") {
-    const date = req.query.date || todayYmd();
     try {
+      if (req.query.month && req.query.year) {
+        const data = await listExpensesByMonth(
+          shopId,
+          req.query.year,
+          req.query.month
+        );
+        return res.json(data);
+      }
+      if (req.query.from && req.query.to) {
+        const data = await listExpensesByRange(
+          shopId,
+          req.query.from,
+          req.query.to
+        );
+        return res.json(data);
+      }
+      const date = req.query.date || todayYmd();
       const data = await listExpensesByDate(shopId, date);
       return res.json(data);
     } catch (err) {

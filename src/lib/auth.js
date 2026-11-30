@@ -4,6 +4,9 @@ import { connectDB } from "@/lib/db";
 import User from "@/models/User";
 import Shop from "@/models/Shop";
 
+/** How often JWT re-checks user/shop in DB (ms). Cuts most auth latency. */
+const ACCESS_REFRESH_MS = 60_000;
+
 export const authOptions = {
   providers: [
     CredentialsProvider({
@@ -18,7 +21,9 @@ export const authOptions = {
         }
 
         await connectDB();
-        const user = await User.findOne({ phone: credentials.phone.trim() });
+        const user = await User.findOne({ phone: credentials.phone.trim() })
+          .select("name phone passwordHash role status shopId")
+          .lean();
         if (!user) throw new Error("Invalid phone or password");
 
         const valid = await bcrypt.compare(
@@ -32,12 +37,12 @@ export const authOptions = {
         }
 
         return {
-          id: user._id.toString(),
+          id: String(user._id),
           name: user.name,
           phone: user.phone,
           role: user.role,
           status: user.status,
-          shopId: user.shopId ? user.shopId.toString() : null,
+          shopId: user.shopId ? String(user.shopId) : null,
         };
       },
     }),
@@ -45,48 +50,74 @@ export const authOptions = {
   session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 7 },
   pages: { signIn: "/login" },
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       if (user) {
         token.userId = user.id;
         token.role = user.role;
         token.status = user.status;
         token.shopId = user.shopId;
         token.phone = user.phone;
+        token.name = user.name;
+        token.accessCheckedAt = 0; // force refresh below
       }
 
-      if (token.userId) {
+      const stale =
+        !token.accessCheckedAt ||
+        Date.now() - Number(token.accessCheckedAt) > ACCESS_REFRESH_MS ||
+        trigger === "update";
+
+      if (token.userId && stale) {
         await connectDB();
-        const dbUser = await User.findById(token.userId).select(
-          "status role shopId name phone"
-        );
+        const [dbUser, shop] = await Promise.all([
+          User.findById(token.userId)
+            .select("status role shopId name phone")
+            .lean(),
+          token.shopId || user?.shopId
+            ? Shop.findById(token.shopId || user?.shopId)
+                .select("accessStatus accessEndDate shopName")
+                .lean()
+            : Promise.resolve(null),
+        ]);
+
         if (!dbUser || dbUser.status === "BLOCKED") {
           token.status = "BLOCKED";
+          token.shopAccessOk = false;
+          token.accessCheckedAt = Date.now();
           return token;
         }
+
         token.status = dbUser.status;
         token.role = dbUser.role;
-        token.shopId = dbUser.shopId ? dbUser.shopId.toString() : null;
+        token.shopId = dbUser.shopId ? String(dbUser.shopId) : null;
         token.name = dbUser.name;
         token.phone = dbUser.phone;
 
         if (dbUser.role === "SHOP_OWNER" && dbUser.shopId) {
-          const shop = await Shop.findById(dbUser.shopId).select(
-            "accessStatus accessEndDate shopName"
-          );
-          if (shop) {
-            token.shopName = shop.shopName;
-            token.accessStatus = shop.accessStatus;
-            token.accessEndDate = shop.accessEndDate
-              ? shop.accessEndDate.toISOString()
+          const shopDoc =
+            shop && String(shop._id) === String(dbUser.shopId)
+              ? shop
+              : await Shop.findById(dbUser.shopId)
+                  .select("accessStatus accessEndDate shopName")
+                  .lean();
+          if (shopDoc) {
+            token.shopName = shopDoc.shopName;
+            token.accessStatus = shopDoc.accessStatus;
+            token.accessEndDate = shopDoc.accessEndDate
+              ? new Date(shopDoc.accessEndDate).toISOString()
               : null;
             const expired =
-              shop.accessEndDate && new Date() > new Date(shop.accessEndDate);
+              shopDoc.accessEndDate &&
+              new Date() > new Date(shopDoc.accessEndDate);
             token.shopAccessOk =
-              shop.accessStatus === "ACTIVE" && !expired;
+              shopDoc.accessStatus === "ACTIVE" && !expired;
           } else {
             token.shopAccessOk = false;
           }
+        } else if (dbUser.role === "SUPER_ADMIN") {
+          token.shopAccessOk = true;
         }
+
+        token.accessCheckedAt = Date.now();
       }
 
       return token;

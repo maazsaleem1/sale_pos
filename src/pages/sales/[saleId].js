@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { connectDB } from "@/lib/db";
 import Shop from "@/models/Shop";
 import { getSaleById } from "@/services/sale.service";
@@ -30,6 +31,7 @@ export default function InvoicePage({ shopAccessOk, initial, shop }) {
   const { t } = useLanguage();
   const [data, setData] = useState(initial);
   const [deleting, setDeleting] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [savingPay, setSavingPay] = useState(false);
   const [payAmount, setPayAmount] = useState("");
   const [payMethod, setPayMethod] = useState("CASH");
@@ -48,15 +50,18 @@ export default function InvoicePage({ shopAccessOk, initial, shop }) {
     reload();
   }, [router.query.saleId, shopAccessOk]);
 
-  async function onDelete() {
-    if (!confirm(t("confirmDeleteSale"))) return;
+  async function confirmDeleteSale() {
     setDeleting(true);
     const res = await fetch(`/api/sales?id=${router.query.saleId}`, {
       method: "DELETE",
     });
     const json = await res.json();
     setDeleting(false);
-    if (!res.ok) return toast.error(json.error);
+    if (!res.ok) {
+      toast.error(json.error);
+      return;
+    }
+    setDeleteOpen(false);
     toast.success(t("saleDeleted"));
     router.replace("/sales");
   }
@@ -117,9 +122,25 @@ export default function InvoicePage({ shopAccessOk, initial, shop }) {
     <AppShell title={`Invoice ${sale.invoiceNo}`}>
       <div className="mb-4 flex flex-wrap gap-2 print:hidden">
         <Button onClick={() => window.print()}>{t("printReceipt")}</Button>
-        <Button variant="destructive" disabled={deleting} onClick={onDelete}>
-          {deleting ? t("saving") : t("deleteSale")}
+        <Button
+          variant="destructive"
+          disabled={deleting}
+          onClick={() => setDeleteOpen(true)}
+        >
+          {t("deleteSale")}
         </Button>
+      </div>
+
+      <div className="print:hidden">
+        <ConfirmDialog
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          title={t("deleteSaleTitle")}
+          description={t("deleteSaleBody", { invoice: sale.invoiceNo })}
+          confirmLabel={t("deleteSale")}
+          loading={deleting}
+          onConfirm={confirmDeleteSale}
+        />
       </div>
 
       {isOpen ? (
