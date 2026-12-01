@@ -241,6 +241,34 @@ export function formatPKR(n) {
   return `Rs. ${Number(n || 0).toLocaleString("en-PK")}`;
 }
 
+/** Date + time in 12-hour AM/PM, e.g. 01/12/2026, 4:44:56 PM */
+export function formatDateTime(value) {
+  if (!value) return "—";
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString("en-PK", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
+}
+
+/** Date only, e.g. 01/12/2026 */
+export function formatDate(value) {
+  if (!value) return "—";
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-PK", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
 export function PageCard({ children, className }) {
   return (
     <div

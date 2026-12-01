@@ -28,6 +28,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { VariantQr } from "@/components/products/VariantQr";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 
@@ -99,10 +100,11 @@ export default function EditProductPage({ shopAccessOk }) {
           id: String(v._id),
           color: v.color,
           size: v.size,
+          barcode: v.barcode || "",
           stockQuantity: String(v.stockQuantity ?? 0),
           purchasePrice: String(v.purchasePrice ?? 0),
           defaultSalePrice: String(v.defaultSalePrice ?? 0),
-        }))
+        })),
       );
       setRemovedIds([]);
     });
@@ -110,26 +112,26 @@ export default function EditProductPage({ shopAccessOk }) {
 
   const existingKeys = useMemo(
     () => new Set(variants.map((v) => variantKey(v.color, v.size))),
-    [variants]
+    [variants],
   );
 
   const usedSizes = useMemo(() => {
     const set = new Set(
-      variants.map((v) => v.size).filter((s) => s != null && s !== "")
+      variants.map((v) => v.size).filter((s) => s != null && s !== ""),
     );
     return set.size ? [...set] : ["S", "M", "L"];
   }, [variants]);
 
   const usedColors = useMemo(() => {
     const set = new Set(
-      variants.map((v) => v.color).filter((c) => c != null && String(c).trim())
+      variants.map((v) => v.color).filter((c) => c != null && String(c).trim()),
     );
     return [...set];
   }, [variants]);
 
   function updateVariant(id, key, value) {
     setVariants((list) =>
-      list.map((v) => (v.id === id ? { ...v, [key]: value } : v))
+      list.map((v) => (v.id === id ? { ...v, [key]: value } : v)),
     );
   }
 
@@ -331,7 +333,7 @@ export default function EditProductPage({ shopAccessOk }) {
                   <SelectValue>
                     {form.categoryId
                       ? categories.find(
-                          (c) => String(c._id) === form.categoryId
+                          (c) => String(c._id) === form.categoryId,
                         )?.name || t("category")
                       : t("noCategory")}
                   </SelectValue>
@@ -397,9 +399,7 @@ export default function EditProductPage({ shopAccessOk }) {
                 onValueChange={(v) => setNewSize(v === "__none" ? "" : v)}
               >
                 <SelectTrigger className="w-full">
-                  <SelectValue>
-                    {newSize || t("selectSize")}
-                  </SelectValue>
+                  <SelectValue>{newSize || t("selectSize")}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__none">{t("selectSize")}</SelectItem>
@@ -421,10 +421,18 @@ export default function EditProductPage({ shopAccessOk }) {
               />
             </div>
             <div className="flex flex-wrap items-end gap-2">
-              <Button type="button" variant="outline" onClick={addColorAcrossSizes}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={addColorAcrossSizes}
+              >
                 {t("addColorAllSizes")}
               </Button>
-              <Button type="button" variant="outline" onClick={addSizeAcrossColors}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={addSizeAcrossColors}
+              >
                 {t("addSizeAllColors")}
               </Button>
               <Button type="button" onClick={addSingleVariant}>
@@ -446,6 +454,7 @@ export default function EditProductPage({ shopAccessOk }) {
                 <TableHead>{t("stock")}</TableHead>
                 <TableHead>{t("purchasePrice")}</TableHead>
                 <TableHead>{t("salePrice")}</TableHead>
+                <TableHead>{t("qrCode")}</TableHead>
                 <TableHead className="text-end">{t("actions")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -493,6 +502,21 @@ export default function EditProductPage({ shopAccessOk }) {
                         updateVariant(v.id, "defaultSalePrice", e.target.value)
                       }
                     />
+                  </TableCell>
+                  <TableCell>
+                    {v.isNew || !v.barcode ? (
+                      <span className="text-xs text-muted-foreground">
+                        {t("qrAfterSave")}
+                      </span>
+                    ) : (
+                      <VariantQr
+                        barcode={v.barcode}
+                        label={[form.productName, v.color, v.size]
+                          .filter(Boolean)
+                          .join(" · ")}
+                        size={96}
+                      />
+                    )}
                   </TableCell>
                   <TableCell className="text-end">
                     <Button

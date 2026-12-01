@@ -123,7 +123,9 @@ export default function InventoryPage({ shopAccessOk }) {
                 <TableCell>{p.variantCount}</TableCell>
                 <TableCell className="tabular-nums">{p.totalStock}</TableCell>
                 <TableCell className="tabular-nums">
-                  {formatPKR(p.defaultPurchasePrice)}
+                  {formatPKR(
+                    p.avgPurchasePrice ?? p.defaultPurchasePrice
+                  )}
                 </TableCell>
                 <TableCell className="tabular-nums">
                   {formatPKR(p.stockCostValue)}

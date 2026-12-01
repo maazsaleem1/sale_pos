@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Printer } from "lucide-react";
-import { AppShell, AccessBlocked, formatPKR } from "@/components/layout/AppShell";
+import {
+  AppShell,
+  AccessBlocked,
+  formatPKR,
+  formatDate,
+} from "@/components/layout/AppShell";
 import { requirePageSession } from "@/lib/page-auth";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { Input } from "@/components/ui/input";
@@ -56,10 +61,7 @@ function signedPKR(n) {
 }
 
 function formatShortDate(d) {
-  if (!d) return "—";
-  const x = new Date(d);
-  if (Number.isNaN(x.getTime())) return "—";
-  return x.toLocaleDateString();
+  return formatDate(d);
 }
 
 function MetricCard({

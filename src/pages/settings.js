@@ -2,7 +2,11 @@ import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
-import { AppShell, AccessBlocked } from "@/components/layout/AppShell";
+import {
+  AppShell,
+  AccessBlocked,
+  formatDateTime,
+} from "@/components/layout/AppShell";
 import { requirePageSession } from "@/lib/page-auth";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
@@ -88,7 +92,7 @@ export default function SettingsPage({ shopAccessOk }) {
             <p>
               <span className="text-muted-foreground">{t("accessEnds")}:</span>{" "}
               {session?.user?.accessEndDate
-                ? new Date(session.user.accessEndDate).toLocaleString()
+                ? formatDateTime(session.user.accessEndDate)
                 : "-"}
             </p>
           </CardContent>

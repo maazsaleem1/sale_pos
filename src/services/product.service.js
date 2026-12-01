@@ -5,6 +5,34 @@ import Category from "@/models/Category";
 import StockMovement from "@/models/StockMovement";
 import SaleItem from "@/models/SaleItem";
 import mongoose from "mongoose";
+import {
+  ensureCostLayers,
+  addToCostLayers,
+  removeFromCostLayers,
+  applyLayersToVariant,
+  normalizeUnitCost,
+} from "@/lib/cost-layers";
+import { generateBarcode } from "@/lib/barcode";
+
+async function uniqueBarcode(shopId) {
+  for (let i = 0; i < 8; i++) {
+    const code = generateBarcode("POS");
+    const exists = await ProductVariant.exists({ shopId, barcode: code });
+    if (!exists) return code;
+  }
+  return generateBarcode("POS");
+}
+
+/** Assign barcode if missing (for older products). */
+export async function ensureVariantBarcode(shopId, variant) {
+  if (variant?.barcode) return variant;
+  const code = await uniqueBarcode(shopId);
+  await ProductVariant.updateOne(
+    { _id: variant._id, shopId },
+    { $set: { barcode: code } },
+  );
+  return { ...variant, barcode: code };
+}
 
 export async function createProduct(shopId, data) {
   if (!data.variants?.length) {
@@ -26,18 +54,32 @@ export async function createProduct(shopId, data) {
   });
 
   try {
-    const variants = data.variants.map((v) => ({
-      shopId,
-      productId: product._id,
-      sku: v.sku || undefined,
-      barcode: v.barcode || undefined,
-      color: data.hasColor ? v.color || null : null,
-      size: data.hasSize ? v.size || null : null,
-      stockQuantity: v.stockQuantity ?? 0,
-      purchasePrice: v.purchasePrice,
-      defaultSalePrice: v.defaultSalePrice,
-      isActive: v.isActive !== false,
-    }));
+    const variants = [];
+    for (const v of data.variants) {
+      const stockQuantity = v.stockQuantity ?? 0;
+      const purchasePrice = v.purchasePrice;
+      variants.push({
+        shopId,
+        productId: product._id,
+        sku: v.sku || undefined,
+        barcode: v.barcode || (await uniqueBarcode(shopId)),
+        color: data.hasColor ? v.color || null : null,
+        size: data.hasSize ? v.size || null : null,
+        stockQuantity,
+        purchasePrice,
+        costLayers:
+          stockQuantity > 0
+            ? [
+                {
+                  quantity: stockQuantity,
+                  unitCost: normalizeUnitCost(purchasePrice),
+                },
+              ]
+            : [],
+        defaultSalePrice: v.defaultSalePrice,
+        isActive: v.isActive !== false,
+      });
+    }
 
     await ProductVariant.insertMany(variants);
     const createdVariants = await ProductVariant.find({
@@ -57,22 +99,26 @@ export async function getProductById(shopId, productId) {
     .populate("categoryId", "name")
     .lean();
   if (!product) return null;
-  const variants = await ProductVariant.find({
+  let variants = await ProductVariant.find({
     shopId,
     productId,
   }).lean();
 
-  const remainingQty = variants.reduce(
-    (s, v) => s + (v.stockQuantity || 0),
-    0
-  );
+  // Backfill QR barcodes for older variants
+  for (let i = 0; i < variants.length; i++) {
+    if (!variants[i].barcode) {
+      variants[i] = await ensureVariantBarcode(shopId, variants[i]);
+    }
+  }
+
+  const remainingQty = variants.reduce((s, v) => s + (v.stockQuantity || 0), 0);
   const remainingCostValue = variants.reduce(
     (s, v) => s + (v.stockQuantity || 0) * Number(v.purchasePrice || 0),
-    0
+    0,
   );
   const remainingSaleValue = variants.reduce(
     (s, v) => s + (v.stockQuantity || 0) * Number(v.defaultSalePrice || 0),
-    0
+    0,
   );
 
   const [soldAgg] = await SaleItem.aggregate([
@@ -89,10 +135,7 @@ export async function getProductById(shopId, productId) {
         soldRevenue: { $sum: "$lineTotal" },
         soldCost: {
           $sum: {
-            $multiply: [
-              "$quantity",
-              { $ifNull: ["$purchaseUnitPrice", 0] },
-            ],
+            $multiply: ["$quantity", { $ifNull: ["$purchaseUnitPrice", 0] }],
           },
         },
       },
@@ -107,10 +150,9 @@ export async function getProductById(shopId, productId) {
     product,
     variants: variants.map((v) => ({
       ...v,
-      stockCostValue:
-        (v.stockQuantity || 0) * Number(v.purchasePrice || 0),
-      stockSaleValue:
-        (v.stockQuantity || 0) * Number(v.defaultSalePrice || 0),
+      costLayers: ensureCostLayers(v),
+      stockCostValue: (v.stockQuantity || 0) * Number(v.purchasePrice || 0),
+      stockSaleValue: (v.stockQuantity || 0) * Number(v.defaultSalePrice || 0),
     })),
     summary: {
       remainingQty,
@@ -163,7 +205,7 @@ export async function updateProduct(shopId, userId, data) {
       });
       if (sold) {
         throw new Error(
-          `Cannot remove ${variant.color || "-"} / ${variant.size || "-"} — already sold. Delete related sales first.`
+          `Cannot remove ${variant.color || "-"} / ${variant.size || "-"} — already sold. Delete related sales first.`,
         );
       }
 
@@ -179,7 +221,7 @@ export async function updateProduct(shopId, userId, data) {
       productId: product._id,
     });
     const incomingNew = (data.variants || []).filter(
-      (v) => !v.id || String(v.id).startsWith("new-")
+      (v) => !v.id || String(v.id).startsWith("new-"),
     ).length;
     if (remaining + incomingNew < 1) {
       throw new Error("Product must keep at least one variant");
@@ -189,7 +231,9 @@ export async function updateProduct(shopId, userId, data) {
   if (data.variants?.length) {
     for (const v of data.variants) {
       const isExisting =
-        v.id && !String(v.id).startsWith("new-") && mongoose.Types.ObjectId.isValid(v.id);
+        v.id &&
+        !String(v.id).startsWith("new-") &&
+        mongoose.Types.ObjectId.isValid(v.id);
 
       if (isExisting) {
         const variant = await ProductVariant.findOne({
@@ -199,19 +243,32 @@ export async function updateProduct(shopId, userId, data) {
         });
         if (!variant) continue;
 
-        if (v.purchasePrice !== undefined) {
-          variant.purchasePrice = v.purchasePrice;
-        }
         if (v.defaultSalePrice !== undefined) {
           variant.defaultSalePrice = v.defaultSalePrice;
         }
         if (v.isActive !== undefined) variant.isActive = v.isActive;
+        if (!variant.barcode) {
+          variant.barcode = await uniqueBarcode(shopId);
+        }
+
+        if (v.purchasePrice !== undefined) {
+          variant.purchasePrice = v.purchasePrice;
+        }
 
         if (v.stockQuantity !== undefined) {
           const nextQty = Number(v.stockQuantity);
           const diff = nextQty - variant.stockQuantity;
           if (diff !== 0) {
-            variant.stockQuantity = nextQty;
+            const cost = normalizeUnitCost(
+              v.purchasePrice !== undefined
+                ? v.purchasePrice
+                : variant.purchasePrice,
+            );
+            // Absolute set from product edit — rebuild as one cost layer
+            applyLayersToVariant(
+              variant,
+              nextQty > 0 ? [{ quantity: nextQty, unitCost: cost }] : [],
+            );
             await StockMovement.create({
               shopId,
               productVariantId: variant._id,
@@ -220,6 +277,36 @@ export async function updateProduct(shopId, userId, data) {
               note: diff > 0 ? `Stock set +${diff}` : `Stock set ${diff}`,
               createdByUserId: userId,
             });
+          } else if (v.purchasePrice !== undefined) {
+            // Same qty, cost changed — keep qty, update single-layer cost
+            const layers = ensureCostLayers(variant);
+            if (layers.length === 1) {
+              applyLayersToVariant(variant, [
+                {
+                  quantity: layers[0].quantity,
+                  unitCost: normalizeUnitCost(v.purchasePrice),
+                },
+              ]);
+            } else {
+              variant.purchasePrice = normalizeUnitCost(v.purchasePrice);
+            }
+          }
+        } else if (v.purchasePrice !== undefined) {
+          const layers = ensureCostLayers(variant);
+          if (layers.length <= 1) {
+            applyLayersToVariant(
+              variant,
+              layers.length === 1
+                ? [
+                    {
+                      quantity: layers[0].quantity,
+                      unitCost: normalizeUnitCost(v.purchasePrice),
+                    },
+                  ]
+                : [],
+            );
+          } else {
+            variant.purchasePrice = normalizeUnitCost(v.purchasePrice);
           }
         }
         await variant.save();
@@ -240,20 +327,30 @@ export async function updateProduct(shopId, userId, data) {
       const exists = await ProductVariant.findOne(dupQuery);
       if (exists) {
         throw new Error(
-          `Variant already exists: ${color || "-"} / ${size || "-"}`
+          `Variant already exists: ${color || "-"} / ${size || "-"}`,
         );
       }
 
+      const openQty = v.stockQuantity ?? 0;
+      const openCost = v.purchasePrice ?? product.defaultPurchasePrice ?? 0;
       const created = await ProductVariant.create({
         shopId,
         productId: product._id,
         color: color || null,
         size: size || null,
-        stockQuantity: v.stockQuantity ?? 0,
-        purchasePrice:
-          v.purchasePrice ?? product.defaultPurchasePrice ?? 0,
-        defaultSalePrice:
-          v.defaultSalePrice ?? product.defaultSalePrice ?? 0,
+        barcode: v.barcode || (await uniqueBarcode(shopId)),
+        stockQuantity: openQty,
+        purchasePrice: openCost,
+        costLayers:
+          openQty > 0
+            ? [
+                {
+                  quantity: openQty,
+                  unitCost: normalizeUnitCost(openCost),
+                },
+              ]
+            : [],
+        defaultSalePrice: v.defaultSalePrice ?? product.defaultSalePrice ?? 0,
         isActive: v.isActive !== false,
       });
 
@@ -281,12 +378,12 @@ export async function deleteProduct(shopId, productId) {
   const sold = await SaleItem.exists({ shopId, productId });
   if (sold) {
     throw new Error(
-      "Cannot delete product that was sold. Delete related sales first or keep the product."
+      "Cannot delete product that was sold. Delete related sales first or keep the product.",
     );
   }
 
   const variants = await ProductVariant.find({ shopId, productId }).select(
-    "_id"
+    "_id",
   );
   const variantIds = variants.map((v) => v._id);
   if (variantIds.length) {
@@ -321,24 +418,57 @@ export async function listInventoryProducts(shopId) {
     const totalStock = vs.reduce((s, v) => s + (v.stockQuantity || 0), 0);
     const stockCostValue = vs.reduce(
       (s, v) => s + (v.stockQuantity || 0) * Number(v.purchasePrice || 0),
-      0
+      0,
     );
     const stockSaleValue = vs.reduce(
       (s, v) => s + (v.stockQuantity || 0) * Number(v.defaultSalePrice || 0),
-      0
+      0,
     );
+    const avgPurchasePrice =
+      totalStock > 0
+        ? Math.round((stockCostValue / totalStock) * 100) / 100
+        : Number(p.defaultPurchasePrice || 0);
     return {
       ...p,
       variantCount: vs.length,
       totalStock,
       stockCostValue,
       stockSaleValue,
+      avgPurchasePrice,
       variants: vs,
     };
   });
 }
 
+export async function findVariantByBarcode(shopId, barcode) {
+  const code = String(barcode || "").trim();
+  if (!code) return null;
+  const v = await ProductVariant.findOne({
+    shopId,
+    barcode: code,
+    isActive: true,
+  }).lean();
+  if (!v) return null;
+  const p = await Product.findOne({ _id: v.productId, shopId, isActive: true })
+    .populate("brandId", "name")
+    .lean();
+  if (!p) return null;
+  return {
+    ...v,
+    productName: p.productName,
+    articleNo: p.articleNo,
+    brandName: p.brandId?.name || null,
+    hasColor: p.hasColor,
+    hasSize: p.hasSize,
+  };
+}
+
 export async function searchVariants(shopId, filters = {}) {
+  if (filters.barcode) {
+    const one = await findVariantByBarcode(shopId, filters.barcode);
+    return one ? [one] : [];
+  }
+
   const productQuery = { shopId, isActive: true };
   if (filters.brandId) productQuery.brandId = filters.brandId;
   if (filters.q) {
@@ -362,11 +492,10 @@ export async function searchVariants(shopId, filters = {}) {
   };
   if (filters.color) variantQuery.color = filters.color;
   if (filters.size) variantQuery.size = filters.size;
-  if (filters.barcode) variantQuery.barcode = filters.barcode;
 
   const variants = await ProductVariant.find(variantQuery).lean();
   const productMap = Object.fromEntries(
-    products.map((p) => [String(p._id), p])
+    products.map((p) => [String(p._id), p]),
   );
 
   return variants
@@ -386,24 +515,116 @@ export async function searchVariants(shopId, filters = {}) {
     .filter(Boolean);
 }
 
-export async function stockIn(shopId, userId, { productVariantId, quantity, note }) {
-  const variant = await ProductVariant.findOneAndUpdate(
-    { _id: productVariantId, shopId },
-    { $inc: { stockQuantity: quantity } },
-    { new: true }
-  );
-  if (!variant) throw new Error("Variant not found");
+export async function stockIn(
+  shopId,
+  userId,
+  { productVariantId, quantity, note, action = "add", purchasePrice },
+) {
+  const existing = await ProductVariant.findOne({
+    _id: productVariantId,
+    shopId,
+  });
+  if (!existing) throw new Error("Variant not found");
+
+  const hasCost =
+    purchasePrice != null &&
+    purchasePrice !== "" &&
+    Number.isFinite(Number(purchasePrice));
+
+  // Rebuild remaining stock as one cost group (fix wrong avg like 810.27 → 800)
+  if (action === "setCost") {
+    if (!hasCost) throw new Error("Cost is required");
+    const stockQty = existing.stockQuantity || 0;
+    const unitCost = normalizeUnitCost(purchasePrice);
+    applyLayersToVariant(
+      existing,
+      stockQty > 0 ? [{ quantity: stockQty, unitCost }] : [],
+    );
+    if (stockQty === 0) {
+      existing.purchasePrice = unitCost;
+    }
+    // Keep product default in sync for list pages that still read it
+    await Product.updateOne(
+      { _id: existing.productId, shopId },
+      { $set: { defaultPurchasePrice: unitCost } },
+    );
+    await existing.save();
+    await StockMovement.create({
+      shopId,
+      productVariantId,
+      movementType: "ADJUSTMENT",
+      quantity: 0,
+      note: note || `Cost set to ${unitCost} for ${stockQty} pcs`,
+      createdByUserId: userId,
+    });
+    return existing;
+  }
+
+  const qty = Number(quantity);
+  if (!Number.isFinite(qty) || qty < 1) {
+    throw new Error("Quantity must be at least 1");
+  }
+
+  const isRemove = action === "remove";
+  let layers = ensureCostLayers(existing);
+
+  if (isRemove) {
+    if ((existing.stockQuantity || 0) < qty) {
+      throw new Error(
+        `Not enough stock to remove (current: ${existing.stockQuantity || 0})`,
+      );
+    }
+
+    // Inventory remove without cost = LIFO (undo latest purchase first)
+    const { layers: nextLayers, removedCost } = removeFromCostLayers(
+      layers,
+      qty,
+      hasCost ? Number(purchasePrice) : null,
+      { order: "lifo" },
+    );
+    applyLayersToVariant(existing, nextLayers);
+    await existing.save();
+
+    await StockMovement.create({
+      shopId,
+      productVariantId,
+      movementType: "ADJUSTMENT",
+      quantity: -qty,
+      note:
+        note ||
+        `Stock out @ ${removedCost}${
+          nextLayers.length
+            ? ` · left: ${nextLayers
+                .map((l) => `${l.quantity}@${l.unitCost}`)
+                .join(", ")}`
+            : ""
+        }`,
+      createdByUserId: userId,
+    });
+    return existing;
+  }
+
+  const unitCost = hasCost
+    ? Number(purchasePrice)
+    : Number(existing.purchasePrice || 0);
+  layers = addToCostLayers(layers, qty, unitCost);
+  applyLayersToVariant(existing, layers);
+  await existing.save();
 
   await StockMovement.create({
     shopId,
     productVariantId,
     movementType: "STOCK_IN",
-    quantity,
-    note: note || "",
+    quantity: qty,
+    note:
+      note ||
+      `Stock in @ ${normalizeUnitCost(unitCost)} · ${layers
+        .map((l) => `${l.quantity}@${l.unitCost}`)
+        .join(", ")}`,
     createdByUserId: userId,
   });
 
-  return variant;
+  return existing;
 }
 
 export async function listLowStock(shopId, threshold = 5) {
@@ -420,7 +641,7 @@ export async function ensureBrand(shopId, name) {
   return Brand.findOneAndUpdate(
     { shopId, name },
     { shopId, name },
-    { upsert: true, new: true }
+    { upsert: true, new: true },
   );
 }
 
@@ -428,6 +649,6 @@ export async function ensureCategory(shopId, name) {
   return Category.findOneAndUpdate(
     { shopId, name },
     { shopId, name },
-    { upsert: true, new: true }
+    { upsert: true, new: true },
   );
 }

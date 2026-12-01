@@ -7,6 +7,13 @@ import Sale from "@/models/Sale";
 import SaleItem from "@/models/SaleItem";
 import SalePayment from "@/models/SalePayment";
 import StockMovement from "@/models/StockMovement";
+import {
+  ensureCostLayers,
+  addToCostLayers,
+  removeFromCostLayers,
+  applyLayersToVariant,
+  normalizeUnitCost,
+} from "@/lib/cost-layers";
 
 function paymentStatusFor(total, amountPaid) {
   const paid = Number(amountPaid || 0);
@@ -38,23 +45,23 @@ export async function createSale(shopId, userId, payload) {
       });
 
       if (!variant) throw new Error("Product variant not found");
-
-      const updated = await ProductVariant.updateOne(
-        {
-          _id: variant._id,
-          shopId,
-          stockQuantity: { $gte: item.quantity },
-        },
-        { $inc: { stockQuantity: -item.quantity } }
-      );
-
-      if (!updated.matchedCount) {
+      if ((variant.stockQuantity || 0) < item.quantity) {
         throw new Error("Not enough stock available.");
       }
+
+      const layers = ensureCostLayers(variant);
+      const { layers: nextLayers, removedCost } = removeFromCostLayers(
+        layers,
+        item.quantity,
+        null,
+      );
+      applyLayersToVariant(variant, nextLayers);
+      await variant.save();
 
       deducted.push({
         productVariantId: variant._id,
         quantity: item.quantity,
+        unitCost: removedCost,
       });
 
       const product = await Product.findOne({
@@ -75,7 +82,9 @@ export async function createSale(shopId, userId, payload) {
         categoryName = category?.name;
       }
 
-      const purchaseUnitPrice = Number(variant.purchasePrice || 0);
+      const purchaseUnitPrice = Number(
+        removedCost || variant.purchasePrice || 0,
+      );
       const originalUnitPrice = variant.defaultSalePrice;
       const finalUnitPrice = item.finalUnitPrice;
       const lineTotal = item.quantity * finalUnitPrice;
@@ -150,16 +159,24 @@ export async function createSale(shopId, userId, payload) {
         quantity: l.quantity,
         note: `Sale ${invoiceNo}`,
         createdByUserId: userId,
-      }))
+      })),
     );
 
     return { sale, items: itemsWithSale };
   } catch (err) {
     for (const d of deducted) {
-      await ProductVariant.updateOne(
-        { _id: d.productVariantId, shopId },
-        { $inc: { stockQuantity: d.quantity } }
+      const v = await ProductVariant.findOne({
+        _id: d.productVariantId,
+        shopId,
+      });
+      if (!v) continue;
+      const layers = addToCostLayers(
+        ensureCostLayers(v),
+        d.quantity,
+        d.unitCost ?? v.purchasePrice,
       );
+      applyLayersToVariant(v, layers);
+      await v.save();
     }
     throw err;
   }
@@ -179,14 +196,7 @@ export async function getSaleById(shopId, saleId) {
 
 export async function listSales(
   shopId,
-  {
-    from,
-    to,
-    limit = 50,
-    customerName,
-    customerPhone,
-    paymentFilter,
-  } = {}
+  { from, to, limit = 50, customerName, customerPhone, paymentFilter } = {},
 ) {
   const query = { shopId };
   if (from || to) {
@@ -254,19 +264,16 @@ export async function salesSummary(shopId, { from, to } = {}) {
         soldRevenue: { $sum: "$lineTotal" },
         soldCost: {
           $sum: {
-            $multiply: [
-              "$quantity",
-              { $ifNull: ["$purchaseUnitPrice", 0] },
-            ],
+            $multiply: ["$quantity", { $ifNull: ["$purchaseUnitPrice", 0] }],
           },
         },
       },
     },
   ]);
 
-  const productIds = (
-    await Product.find({ shopId }).select("_id").lean()
-  ).map((p) => p._id);
+  const productIds = (await Product.find({ shopId }).select("_id").lean()).map(
+    (p) => p._id,
+  );
   const variants = productIds.length
     ? await ProductVariant.find({
         shopId,
@@ -278,11 +285,11 @@ export async function salesSummary(shopId, { from, to } = {}) {
     : [];
   const stockCostValue = variants.reduce(
     (s, v) => s + (v.stockQuantity || 0) * Number(v.purchasePrice || 0),
-    0
+    0,
   );
   const stockSaleValue = variants.reduce(
     (s, v) => s + (v.stockQuantity || 0) * Number(v.defaultSalePrice || 0),
-    0
+    0,
   );
   const stockQty = variants.reduce((s, v) => s + (v.stockQuantity || 0), 0);
 
@@ -308,10 +315,19 @@ export async function deleteSale(shopId, userId, saleId) {
   const items = await SaleItem.find({ saleId, shopId });
 
   for (const item of items) {
-    await ProductVariant.updateOne(
-      { _id: item.productVariantId, shopId },
-      { $inc: { stockQuantity: item.quantity } }
-    );
+    const v = await ProductVariant.findOne({
+      _id: item.productVariantId,
+      shopId,
+    });
+    if (v) {
+      const layers = addToCostLayers(
+        ensureCostLayers(v),
+        item.quantity,
+        normalizeUnitCost(item.purchaseUnitPrice ?? v.purchasePrice),
+      );
+      applyLayersToVariant(v, layers);
+      await v.save();
+    }
     await StockMovement.create({
       shopId,
       productVariantId: item.productVariantId,

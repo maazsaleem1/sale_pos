@@ -76,11 +76,35 @@ export const productSchema = z.object({
   variants: z.array(variantInputSchema).min(1, "At least one variant required"),
 });
 
-export const stockInSchema = z.object({
-  productVariantId: z.string().min(1),
-  quantity: z.coerce.number().int().positive(),
-  note: z.string().optional(),
-});
+export const stockInSchema = z
+  .object({
+    productVariantId: z.string().min(1),
+    quantity: z.coerce.number().int().min(0).optional().default(0),
+    /** add / remove stock, or setCost = rebuild remaining stock at one cost */
+    action: z.enum(["add", "remove", "setCost"]).default("add"),
+    /** Unit purchase cost for add/remove/setCost */
+    purchasePrice: z.coerce.number().min(0).optional().nullable(),
+    note: z.string().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.action === "setCost") {
+      if (data.purchasePrice == null || data.purchasePrice === "") {
+        ctx.addIssue({
+          code: "custom",
+          message: "Cost is required to set purchase price",
+          path: ["purchasePrice"],
+        });
+      }
+      return;
+    }
+    if (!data.quantity || data.quantity < 1) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Quantity must be at least 1",
+        path: ["quantity"],
+      });
+    }
+  });
 
 export const updateProductSchema = z.object({
   id: z.string().min(1),

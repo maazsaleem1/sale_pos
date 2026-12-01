@@ -1,10 +1,7 @@
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import { requireShopOwner, jsonError, parseBody } from "@/lib/permissions";
-import {
-  productSchema,
-  updateProductSchema,
-} from "@/schemas";
+import { productSchema, updateProductSchema } from "@/schemas";
 import {
   createProduct,
   searchVariants,
@@ -50,7 +47,7 @@ export default async function handler(req, res) {
       .select(
         lite
           ? "productName articleNo brandId defaultSalePrice defaultPurchasePrice hasColor hasSize isActive"
-          : "productName articleNo brandId categoryId defaultSalePrice defaultPurchasePrice hasColor hasSize isActive createdAt"
+          : "productName articleNo brandId categoryId defaultSalePrice defaultPurchasePrice hasColor hasSize isActive createdAt",
       )
       .populate("brandId", "name")
       .sort({ createdAt: -1 });
@@ -63,9 +60,7 @@ export default async function handler(req, res) {
           productId: { $in: ids },
         })
           .select(
-            lite
-              ? "productId color size stockQuantity defaultSalePrice purchasePrice isActive"
-              : "productId color size stockQuantity defaultSalePrice purchasePrice isActive"
+            "productId color size stockQuantity defaultSalePrice purchasePrice isActive barcode",
           )
           .lean()
       : [];
@@ -161,7 +156,7 @@ export default async function handler(req, res) {
         ])
       : [];
     const saleMap = Object.fromEntries(
-      saleStats.map((s) => [String(s._id), s])
+      saleStats.map((s) => [String(s._id), s]),
     );
 
     return res.json({
@@ -169,9 +164,8 @@ export default async function handler(req, res) {
         const vs = byProduct[String(p._id)] || [];
         const stockLeft = vs.reduce((s, v) => s + (v.stockQuantity || 0), 0);
         const remainingCostValue = vs.reduce(
-          (s, v) =>
-            s + (v.stockQuantity || 0) * Number(v.purchasePrice || 0),
-          0
+          (s, v) => s + (v.stockQuantity || 0) * Number(v.purchasePrice || 0),
+          0,
         );
         const unitCost =
           vs.length > 0
@@ -189,7 +183,7 @@ export default async function handler(req, res) {
         const collected = Math.round((sale?.collected || 0) * 100) / 100;
         const due = Math.max(
           0,
-          Math.round((soldRevenue - collected) * 100) / 100
+          Math.round((soldRevenue - collected) * 100) / 100,
         );
         const receivedQty = stockLeft + soldQty;
         const actualCost =

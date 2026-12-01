@@ -23,7 +23,7 @@ export default async function handler(req, res) {
     if (req.query.lowStock === "1") {
       const items = await listLowStock(
         shopId,
-        Number(req.query.threshold || 5)
+        Number(req.query.threshold || 5),
       );
       return res.json({ items });
     }
@@ -45,9 +45,8 @@ export default async function handler(req, res) {
           productName: p.productName,
           articleNo: p.articleNo,
         },
-        stockCostValue:
-          (v.stockQuantity || 0) * Number(v.purchasePrice || 0),
-      }))
+        stockCostValue: (v.stockQuantity || 0) * Number(v.purchasePrice || 0),
+      })),
     );
     const totals = products.reduce(
       (acc, p) => {
@@ -56,7 +55,7 @@ export default async function handler(req, res) {
         acc.stockSaleValue += p.stockSaleValue || 0;
         return acc;
       },
-      { stockQty: 0, stockCostValue: 0, stockSaleValue: 0 }
+      { stockQty: 0, stockCostValue: 0, stockSaleValue: 0 },
     );
     return res.json({ products, movements, variants, totals });
   }
@@ -67,11 +66,7 @@ export default async function handler(req, res) {
       return jsonError(res, 400, parsed.error.issues[0]?.message || "Invalid");
     }
     try {
-      const variant = await stockIn(
-        shopId,
-        auth.session.user.id,
-        parsed.data
-      );
+      const variant = await stockIn(shopId, auth.session.user.id, parsed.data);
       return res.json({ variant });
     } catch (err) {
       return jsonError(res, 400, err.message);

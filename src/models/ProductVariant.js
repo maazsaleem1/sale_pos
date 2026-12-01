@@ -33,10 +33,21 @@ const ProductVariantSchema = new mongoose.Schema(
       min: [0, "Stock quantity cannot be negative"],
     },
     purchasePrice: { type: Number, required: true },
+    /** Pieces grouped by purchase cost, e.g. [{ quantity: 10, unitCost: 800 }] */
+    costLayers: {
+      type: [
+        {
+          quantity: { type: Number, required: true, min: 0 },
+          unitCost: { type: Number, required: true, min: 0 },
+          _id: false,
+        },
+      ],
+      default: [],
+    },
     defaultSalePrice: { type: Number, required: true },
     isActive: { type: Boolean, default: true },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 ProductVariantSchema.index({ shopId: 1, productId: 1 });
@@ -45,5 +56,9 @@ ProductVariantSchema.index({ barcode: 1 }, { sparse: true });
 ProductVariantSchema.index({ sku: 1 }, { sparse: true });
 ProductVariantSchema.index({ stockQuantity: 1 });
 
-export default mongoose.models.ProductVariant ||
-  mongoose.model("ProductVariant", ProductVariantSchema);
+// Hot-reload can keep an old schema without costLayers — force refresh.
+if (mongoose.models.ProductVariant) {
+  delete mongoose.models.ProductVariant;
+}
+
+export default mongoose.model("ProductVariant", ProductVariantSchema);

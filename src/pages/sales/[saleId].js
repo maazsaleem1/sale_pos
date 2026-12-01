@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import { toast } from "sonner";
-import { AppShell, AccessBlocked, formatPKR } from "@/components/layout/AppShell";
+import {
+  AppShell,
+  AccessBlocked,
+  formatPKR,
+  formatDateTime,
+  formatDate,
+} from "@/components/layout/AppShell";
 import { requirePageSession } from "@/lib/page-auth";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { Button } from "@/components/ui/button";
@@ -252,7 +258,7 @@ export default function InvoicePage({ shopAccessOk, initial, shop }) {
           <div className="flex justify-between gap-2">
             <span>{t("date")}</span>
             <span className="text-end" dir="ltr">
-              {new Date(sale.createdAt).toLocaleString()}
+              {formatDateTime(sale.createdAt)}
             </span>
           </div>
           <div className="flex justify-between gap-2">
@@ -361,7 +367,7 @@ export default function InvoicePage({ shopAccessOk, initial, shop }) {
                   dir="ltr"
                 >
                   <span>
-                    {new Date(p.createdAt).toLocaleDateString()} ·{" "}
+                    {formatDate(p.createdAt)} ·{" "}
                     {p.paymentMethod}
                   </span>
                   <span>{formatPKR(p.amount)}</span>

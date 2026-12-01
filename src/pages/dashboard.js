@@ -15,6 +15,7 @@ import {
   AppShell,
   AccessBlocked,
   formatPKR,
+  formatDateTime,
 } from "@/components/layout/AppShell";
 import { requirePageSession } from "@/lib/page-auth";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
@@ -241,7 +242,7 @@ export default function ShopDashboard({ shopAccessOk }) {
                       </Link>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {new Date(s.createdAt).toLocaleString()}
+                      {formatDateTime(s.createdAt)}
                     </TableCell>
                     <TableCell className="tabular-nums" dir="ltr">
                       {formatPKR(s.total)}
