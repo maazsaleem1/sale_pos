@@ -111,7 +111,7 @@ export default function PosPage({ shopAccessOk, session }) {
   const [pickQty, setPickQty] = useState("1");
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutMore, setCheckoutMore] = useState(false);
-  const scanBufferRef = useRef("");
+  const [scanValue, setScanValue] = useState("");
   const scanTimerRef = useRef(null);
   const scanBusyRef = useRef(false);
 
@@ -251,7 +251,7 @@ export default function PosPage({ shopAccessOk, session }) {
       pickedProduct.variants.find((v) => {
         const colorOk = pickedProduct.hasColor
           ? String(v.color || "").toLowerCase() ===
-            String(pickColor || "").toLowerCase()
+          String(pickColor || "").toLowerCase()
           : true;
         const sizeOk = pickedProduct.hasSize
           ? String(v.size || "") === String(pickSize || "")
@@ -889,7 +889,7 @@ export default function PosPage({ shopAccessOk, session }) {
                   <SelectValue placeholder={t("brand")}>
                     {brandId
                       ? brands.find((b) => String(b._id) === brandId)?.name ||
-                        t("brand")
+                      t("brand")
                       : t("allBrands")}
                   </SelectValue>
                 </SelectTrigger>
@@ -974,7 +974,7 @@ export default function PosPage({ shopAccessOk, session }) {
                       className={cn(
                         "min-w-[72px]",
                         !out &&
-                          "bg-emerald-600 text-white hover:bg-emerald-600/90",
+                        "bg-emerald-600 text-white hover:bg-emerald-600/90",
                       )}
                       onClick={() => openPicker(p)}
                     >
