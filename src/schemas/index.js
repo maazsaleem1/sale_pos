@@ -49,6 +49,19 @@ export const categorySchema = z.object({
   name: z.string().min(1, "Category name is required"),
 });
 
+export const supplierSchema = z.object({
+  name: z.string().min(1, "Supplier name is required"),
+  phone: z.string().optional().nullable(),
+  note: z.string().optional().nullable(),
+});
+
+export const addSupplierPaymentSchema = z.object({
+  supplierId: z.string().min(1),
+  amount: z.coerce.number().positive("Amount must be greater than 0"),
+  paymentMethod: z.enum(["CASH", "JAZZCASH", "EASYPAISA", "BANK_TRANSFER"]),
+  note: z.string().optional().nullable(),
+});
+
 const sizeEnum = z.enum(["XS", "S", "M", "L", "XL", "XXL"]);
 
 export const variantInputSchema = z.object({
@@ -65,6 +78,7 @@ export const variantInputSchema = z.object({
 export const productSchema = z.object({
   brandId: z.string().optional().nullable(),
   categoryId: z.string().optional().nullable(),
+  supplierId: z.string().optional().nullable(),
   articleNo: z.string().optional().nullable(),
   productName: z.string().min(1, "Product name is required"),
   description: z.string().optional().nullable(),
@@ -73,6 +87,8 @@ export const productSchema = z.object({
   defaultPurchasePrice: z.coerce.number().min(0),
   defaultSalePrice: z.coerce.number().min(0),
   isActive: z.boolean().optional().default(true),
+  /** Cash paid to supplier for opening stock (rest = credit) */
+  amountPaidNow: z.coerce.number().min(0).optional().nullable(),
   variants: z.array(variantInputSchema).min(1, "At least one variant required"),
 });
 
@@ -85,6 +101,10 @@ export const stockInSchema = z
     /** Unit purchase cost for add/remove/setCost */
     purchasePrice: z.coerce.number().min(0).optional().nullable(),
     note: z.string().optional(),
+    /** Optional supplier for stock-in credit tracking */
+    supplierId: z.string().optional().nullable(),
+    /** Cash paid to supplier now (rest stays as supplier credit) */
+    amountPaidNow: z.coerce.number().min(0).optional().nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.action === "setCost") {
@@ -110,6 +130,7 @@ export const updateProductSchema = z.object({
   id: z.string().min(1),
   brandId: z.string().optional().nullable(),
   categoryId: z.string().optional().nullable(),
+  supplierId: z.string().optional().nullable(),
   articleNo: z.string().optional().nullable(),
   productName: z.string().min(1).optional(),
   description: z.string().optional().nullable(),

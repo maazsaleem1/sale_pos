@@ -17,6 +17,12 @@ const ProductSchema = new mongoose.Schema(
       ref: "Category",
       default: null,
     },
+    /** Default / last supplier this product is bought from */
+    supplierId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Supplier",
+      default: null,
+    },
     articleNo: { type: String, trim: true },
     productName: { type: String, required: true, trim: true },
     description: { type: String, trim: true },
@@ -26,7 +32,7 @@ const ProductSchema = new mongoose.Schema(
     defaultSalePrice: { type: Number, required: true },
     isActive: { type: Boolean, default: true },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 ProductSchema.index({ shopId: 1, articleNo: 1 });
@@ -34,6 +40,10 @@ ProductSchema.index({ shopId: 1, isActive: 1, createdAt: -1 });
 ProductSchema.index({ productName: "text", articleNo: "text" });
 ProductSchema.index({ brandId: 1 });
 ProductSchema.index({ categoryId: 1 });
+ProductSchema.index({ supplierId: 1 });
 
-export default mongoose.models.Product ||
-  mongoose.model("Product", ProductSchema);
+if (mongoose.models.Product) {
+  delete mongoose.models.Product;
+}
+
+export default mongoose.model("Product", ProductSchema);

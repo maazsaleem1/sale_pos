@@ -28,6 +28,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { AmountInWords } from "@/components/ui/AmountInWords";
 import { VariantQr } from "@/components/products/VariantQr";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
@@ -42,6 +43,7 @@ export default function EditProductPage({ shopAccessOk }) {
   const productId = router.query.productId;
   const [brands, setBrands] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [hasColor, setHasColor] = useState(false);
   const [hasSize, setHasSize] = useState(false);
@@ -51,6 +53,7 @@ export default function EditProductPage({ shopAccessOk }) {
     articleNo: "",
     brandId: "",
     categoryId: "",
+    supplierId: "",
     description: "",
     defaultPurchasePrice: "",
     defaultSalePrice: "",
@@ -68,13 +71,15 @@ export default function EditProductPage({ shopAccessOk }) {
       fetch(`/api/products?id=${productId}`).then((r) => r.json()),
       fetch("/api/brands").then((r) => r.json()),
       fetch("/api/categories").then((r) => r.json()),
-    ]).then(([p, b, c]) => {
+      fetch("/api/suppliers").then((r) => r.json()),
+    ]).then(([p, b, c, s]) => {
       if (!p.product) {
         toast.error(p.error || "Not found");
         return;
       }
       setBrands(b.brands || []);
       setCategories(c.categories || []);
+      setSuppliers(s.suppliers || []);
       setHasColor(!!p.product.hasColor);
       setHasSize(!!p.product.hasSize);
       setForm({
@@ -89,6 +94,11 @@ export default function EditProductPage({ shopAccessOk }) {
           ? String(p.product.categoryId._id)
           : p.product.categoryId
             ? String(p.product.categoryId)
+            : "",
+        supplierId: p.product.supplierId?._id
+          ? String(p.product.supplierId._id)
+          : p.product.supplierId
+            ? String(p.product.supplierId)
             : "",
         description: p.product.description || "",
         defaultPurchasePrice: String(p.product.defaultPurchasePrice ?? ""),
@@ -232,6 +242,7 @@ export default function EditProductPage({ shopAccessOk }) {
         articleNo: form.articleNo || null,
         brandId: form.brandId || null,
         categoryId: form.categoryId || null,
+        supplierId: form.supplierId || null,
         description: form.description || null,
         defaultPurchasePrice: Number(form.defaultPurchasePrice),
         defaultSalePrice: Number(form.defaultSalePrice),
@@ -349,6 +360,35 @@ export default function EditProductPage({ shopAccessOk }) {
               </Select>
             </div>
             <div className="space-y-1">
+              <Label>{t("supplier")}</Label>
+              <Select
+                value={form.supplierId || "__none"}
+                onValueChange={(v) =>
+                  setForm((f) => ({
+                    ...f,
+                    supplierId: v === "__none" ? "" : String(v),
+                  }))
+                }
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue>
+                    {form.supplierId
+                      ? suppliers.find((s) => String(s._id) === form.supplierId)
+                          ?.name || t("supplier")
+                      : t("noSupplier")}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none">{t("noSupplier")}</SelectItem>
+                  {suppliers.map((s) => (
+                    <SelectItem key={String(s._id)} value={String(s._id)}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
               <Label>{t("purchasePrice")}</Label>
               <Input
                 type="number"
@@ -362,6 +402,7 @@ export default function EditProductPage({ shopAccessOk }) {
                   }))
                 }
               />
+              <AmountInWords value={form.defaultPurchasePrice} />
             </div>
             <div className="space-y-1">
               <Label>{t("listedSalePrice")}</Label>
@@ -374,6 +415,7 @@ export default function EditProductPage({ shopAccessOk }) {
                   setForm((f) => ({ ...f, defaultSalePrice: e.target.value }))
                 }
               />
+              <AmountInWords value={form.defaultSalePrice} />
             </div>
           </div>
         </PageCard>
@@ -491,6 +533,10 @@ export default function EditProductPage({ shopAccessOk }) {
                         updateVariant(v.id, "purchasePrice", e.target.value)
                       }
                     />
+                    <AmountInWords
+                      value={v.purchasePrice}
+                      className="mt-1 max-w-[9rem]"
+                    />
                   </TableCell>
                   <TableCell>
                     <Input
@@ -501,6 +547,10 @@ export default function EditProductPage({ shopAccessOk }) {
                       onChange={(e) =>
                         updateVariant(v.id, "defaultSalePrice", e.target.value)
                       }
+                    />
+                    <AmountInWords
+                      value={v.defaultSalePrice}
+                      className="mt-1 max-w-[9rem]"
                     />
                   </TableCell>
                   <TableCell>

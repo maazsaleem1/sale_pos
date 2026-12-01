@@ -28,6 +28,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { AmountInWords } from "@/components/ui/AmountInWords";
 import { cn } from "@/lib/utils";
 
 const MONTHS = [
@@ -80,7 +81,7 @@ export default function ExpensesPage({ shopAccessOk }) {
   const [view, setView] = useState("day"); // day | month | range
   const [date, setDate] = useState(todayYmd());
   const [from, setFrom] = useState(
-    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`,
   );
   const [to, setTo] = useState(todayYmd());
   const [month, setMonth] = useState(now.getMonth() + 1);
@@ -195,7 +196,7 @@ export default function ExpensesPage({ shopAccessOk }) {
       method: wasEditing ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(
-        wasEditing ? { id: editingId, ...payload } : payload
+        wasEditing ? { id: editingId, ...payload } : payload,
       ),
     });
     const data = await res.json();
@@ -227,7 +228,9 @@ export default function ExpensesPage({ shopAccessOk }) {
     await loadList();
   }
 
-  const deletingExpense = expenses.find((e) => String(e._id) === String(deleteId));
+  const deletingExpense = expenses.find(
+    (e) => String(e._id) === String(deleteId),
+  );
 
   function startEdit(row) {
     setEditingId(String(row._id));
@@ -242,10 +245,7 @@ export default function ExpensesPage({ shopAccessOk }) {
   }
 
   const categoryOptions = [...categories];
-  if (
-    form.category &&
-    !categoryOptions.some((c) => c.name === form.category)
-  ) {
+  if (form.category && !categoryOptions.some((c) => c.name === form.category)) {
     categoryOptions.unshift({ _id: "current", name: form.category });
   }
 
@@ -281,7 +281,7 @@ export default function ExpensesPage({ shopAccessOk }) {
               variant={view === tab.id ? "default" : "outline"}
               className={cn(
                 view === tab.id &&
-                  "bg-emerald-600 text-white hover:bg-emerald-600/90"
+                  "bg-emerald-600 text-white hover:bg-emerald-600/90",
               )}
               onClick={() => {
                 setEditingId(null);
@@ -465,6 +465,7 @@ export default function ExpensesPage({ shopAccessOk }) {
                   setForm((f) => ({ ...f, amount: e.target.value }))
                 }
               />
+              <AmountInWords value={form.amount} />
             </div>
             <div className="space-y-1">
               <Label>{t("note")}</Label>
@@ -483,11 +484,7 @@ export default function ExpensesPage({ shopAccessOk }) {
               disabled={saving}
               className="bg-emerald-600 text-white hover:bg-emerald-600/90"
             >
-              {saving
-                ? t("saving")
-                : editingId
-                  ? t("update")
-                  : t("addExpense")}
+              {saving ? t("saving") : editingId ? t("update") : t("addExpense")}
             </Button>
             {editingId ? (
               <Button type="button" variant="outline" onClick={resetForm}>
@@ -590,7 +587,10 @@ export default function ExpensesPage({ shopAccessOk }) {
                   }
                 >
                   {(view === "month" || view === "range") && (
-                    <TableCell className="tabular-nums text-muted-foreground" dir="ltr">
+                    <TableCell
+                      className="tabular-nums text-muted-foreground"
+                      dir="ltr"
+                    >
                       {row.expenseDay || "-"}
                     </TableCell>
                   )}

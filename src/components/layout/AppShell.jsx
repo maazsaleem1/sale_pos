@@ -18,6 +18,7 @@ import {
   Shield,
   PlusCircle,
   LogOut,
+  Truck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,7 @@ const shopLinkDefs = [
   { href: "/inventory", labelKey: "inventory", icon: Warehouse },
   { href: "/brands", labelKey: "brands", icon: Tags },
   { href: "/categories", labelKey: "categories", icon: FolderTree },
+  { href: "/suppliers", labelKey: "suppliers", icon: Truck },
   { href: "/sales", labelKey: "sales", icon: Receipt },
   { href: "/expenses", labelKey: "expenses", icon: Wallet },
   { href: "/reports", labelKey: "reports", icon: BarChart3 },
@@ -82,6 +84,9 @@ function isActivePath(pathname, href) {
   }
   if (href === "/expenses") {
     return pathname === "/expenses";
+  }
+  if (href === "/suppliers") {
+    return pathname === "/suppliers" || pathname.startsWith("/suppliers/");
   }
   return false;
 }
@@ -146,7 +151,7 @@ export function AppShell({ variant = "shop", children, title, actions }) {
                           tooltip={label}
                           className={cn(
                             active &&
-                              "bg-emerald-600 text-white hover:bg-emerald-600 hover:text-white data-active:bg-emerald-600 data-active:text-white"
+                              "bg-emerald-600 text-white hover:bg-emerald-600 hover:text-white data-active:bg-emerald-600 data-active:text-white",
                           )}
                         >
                           <Icon />
@@ -207,7 +212,9 @@ export function AppShell({ variant = "shop", children, title, actions }) {
               </div>
             </div>
           </header>
-          <div className="flex-1 px-4 py-5 md:px-6 md:py-6 print:p-0">{children}</div>
+          <div className="flex-1 px-4 py-5 md:px-6 md:py-6 print:p-0">
+            {children}
+          </div>
         </SidebarInset>
       </SidebarProvider>
     </TooltipProvider>
@@ -225,7 +232,9 @@ export function AccessBlocked() {
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
           {t("accessDisabledTitle")}
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">{t("accessDisabledBody")}</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {t("accessDisabledBody")}
+        </p>
         <Button
           className="mt-6"
           onClick={() => signOut({ callbackUrl: "/login" })}
@@ -274,7 +283,7 @@ export function PageCard({ children, className }) {
     <div
       className={cn(
         "overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-sm",
-        className
+        className,
       )}
     >
       {children}

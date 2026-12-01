@@ -231,7 +231,7 @@ export default async function handler(req, res) {
       return jsonError(res, 400, parsed.error.issues[0]?.message || "Invalid");
     }
     try {
-      const result = await createProduct(shopId, parsed.data);
+      const result = await createProduct(shopId, userId, parsed.data);
       return res.status(201).json(result);
     } catch (err) {
       return jsonError(res, 400, err.message);

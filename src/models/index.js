@@ -11,3 +11,6 @@ export { default as SaleItem } from "./SaleItem";
 export { default as Expense } from "./Expense";
 export { default as ExpenseCategory } from "./ExpenseCategory";
 export { default as SalePayment } from "./SalePayment";
+export { default as Supplier } from "./Supplier";
+export { default as Purchase } from "./Purchase";
+export { default as PurchasePayment } from "./PurchasePayment";

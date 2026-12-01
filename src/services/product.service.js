@@ -34,7 +34,7 @@ export async function ensureVariantBarcode(shopId, variant) {
   return { ...variant, barcode: code };
 }
 
-export async function createProduct(shopId, data) {
+export async function createProduct(shopId, userId, data) {
   if (!data.variants?.length) {
     throw new Error("Product must have at least one variant");
   }
@@ -43,6 +43,7 @@ export async function createProduct(shopId, data) {
     shopId,
     brandId: data.brandId || undefined,
     categoryId: data.categoryId || undefined,
+    supplierId: data.supplierId || undefined,
     articleNo: data.articleNo || undefined,
     productName: data.productName,
     description: data.description || undefined,
@@ -86,7 +87,54 @@ export async function createProduct(shopId, data) {
       productId: product._id,
       shopId,
     });
-    return { product, variants: createdVariants };
+
+    const stocked = createdVariants.filter((v) => (v.stockQuantity || 0) > 0);
+    if (stocked.length) {
+      await StockMovement.insertMany(
+        stocked.map((v) => ({
+          shopId,
+          productVariantId: v._id,
+          movementType: "STOCK_IN",
+          quantity: v.stockQuantity,
+          note: "Opening stock",
+          createdByUserId: userId,
+        })),
+      );
+    }
+
+    let purchases = [];
+    let supplierDue = 0;
+    if (data.supplierId && stocked.length) {
+      const { createPurchaseFromStockIn } =
+        await import("@/services/supplier.service");
+      let remainingPaid = Number(data.amountPaidNow || 0);
+      if (!Number.isFinite(remainingPaid) || remainingPaid < 0) {
+        remainingPaid = 0;
+      }
+
+      for (const v of stocked) {
+        const unitCost = normalizeUnitCost(v.purchasePrice);
+        const lineTotal = Number(v.stockQuantity) * unitCost;
+        const payNow = Math.min(remainingPaid, lineTotal);
+        remainingPaid -= payNow;
+        const purchase = await createPurchaseFromStockIn(shopId, userId, {
+          supplierId: data.supplierId,
+          productId: product._id,
+          productVariantId: v._id,
+          quantity: v.stockQuantity,
+          unitCost,
+          amountPaidNow: payNow,
+          note: "Opening stock on create",
+        });
+        purchases.push(purchase);
+        supplierDue += Math.max(
+          0,
+          Number(purchase.total) - Number(purchase.amountPaid || 0),
+        );
+      }
+    }
+
+    return { product, variants: createdVariants, purchases, supplierDue };
   } catch (err) {
     await Product.deleteOne({ _id: product._id });
     throw err;
@@ -97,6 +145,7 @@ export async function getProductById(shopId, productId) {
   const product = await Product.findOne({ _id: productId, shopId })
     .populate("brandId", "name")
     .populate("categoryId", "name")
+    .populate("supplierId", "name phone")
     .lean();
   if (!product) return null;
   let variants = await ProductVariant.find({
@@ -186,6 +235,9 @@ export async function updateProduct(shopId, userId, data) {
   }
   if (data.categoryId !== undefined) {
     product.categoryId = data.categoryId || null;
+  }
+  if (data.supplierId !== undefined) {
+    product.supplierId = data.supplierId || null;
   }
   if (data.hasColor !== undefined) product.hasColor = !!data.hasColor;
   if (data.hasSize !== undefined) product.hasSize = !!data.hasSize;
@@ -518,7 +570,15 @@ export async function searchVariants(shopId, filters = {}) {
 export async function stockIn(
   shopId,
   userId,
-  { productVariantId, quantity, note, action = "add", purchasePrice },
+  {
+    productVariantId,
+    quantity,
+    note,
+    action = "add",
+    purchasePrice,
+    supplierId,
+    amountPaidNow,
+  },
 ) {
   const existing = await ProductVariant.findOne({
     _id: productVariantId,
@@ -557,7 +617,7 @@ export async function stockIn(
       note: note || `Cost set to ${unitCost} for ${stockQty} pcs`,
       createdByUserId: userId,
     });
-    return existing;
+    return { variant: existing };
   }
 
   const qty = Number(quantity);
@@ -601,7 +661,7 @@ export async function stockIn(
         }`,
       createdByUserId: userId,
     });
-    return existing;
+    return { variant: existing };
   }
 
   const unitCost = hasCost
@@ -624,7 +684,25 @@ export async function stockIn(
     createdByUserId: userId,
   });
 
-  return existing;
+  let purchase = null;
+  if (supplierId) {
+    const { createPurchaseFromStockIn } =
+      await import("@/services/supplier.service");
+    purchase = await createPurchaseFromStockIn(shopId, userId, {
+      supplierId,
+      productId: existing.productId,
+      productVariantId,
+      quantity: qty,
+      unitCost: normalizeUnitCost(unitCost),
+      amountPaidNow:
+        amountPaidNow == null || amountPaidNow === ""
+          ? 0
+          : Number(amountPaidNow),
+      note: note || "",
+    });
+  }
+
+  return { variant: existing, purchase };
 }
 
 export async function listLowStock(shopId, threshold = 5) {

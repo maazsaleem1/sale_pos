@@ -5,6 +5,7 @@ import { requirePageSession } from "@/lib/page-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AmountInWords } from "@/components/ui/AmountInWords";
 import {
   Select,
   SelectContent,
@@ -85,8 +86,8 @@ export default function PaymentsPage() {
             <SelectTrigger className="w-full">
               <SelectValue placeholder="Select shop">
                 {form.shopId
-                  ? shops.find((s) => String(s._id) === form.shopId)?.shopName ||
-                    "Selected shop"
+                  ? shops.find((s) => String(s._id) === form.shopId)
+                      ?.shopName || "Selected shop"
                   : "Select shop"}
               </SelectValue>
             </SelectTrigger>
@@ -108,6 +109,7 @@ export default function PaymentsPage() {
               setForm((f) => ({ ...f, amount: Number(e.target.value) }))
             }
           />
+          <AmountInWords value={form.amount} />
         </div>
         <div className="space-y-2">
           <Label>Month (YYYY-MM)</Label>

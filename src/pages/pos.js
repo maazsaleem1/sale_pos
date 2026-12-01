@@ -41,6 +41,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { AmountInWords } from "@/components/ui/AmountInWords";
 
 const PAY_METHODS = [
   "CASH",
@@ -672,6 +673,7 @@ export default function PosPage({ shopAccessOk, session }) {
                 {lineTotal !== null ? formatPKR(lineTotal) : "—"}
               </p>
             </div>
+            <AmountInWords value={c.finalUnitPrice} className="mt-1" />
             <p className="mt-1 text-[11px] text-muted-foreground" dir="ltr">
               {t("listed")} {formatPKR(c.originalUnitPrice)}
             </p>
@@ -695,37 +697,43 @@ export default function PosPage({ shopAccessOk, session }) {
   const cartCheckout = (
     <div className="shrink-0 space-y-3 border-t border-border bg-muted/20 p-3">
       {cart.length ? (
-        <div className="flex gap-2">
-          <Input
-            type="number"
-            min={0}
-            className="h-9 flex-1"
-            placeholder={t("dealTotal")}
-            value={dealTotal}
-            onChange={(e) => setDealTotal(e.target.value)}
-            dir="ltr"
-          />
-          <Button
-            type="button"
-            variant="secondary"
-            className="h-9 shrink-0"
-            onClick={applyDealTotal}
-            disabled={!dealTotal || cartPcs < 1}
-          >
-            {t("splitDealPrices")}
-          </Button>
+        <div className="space-y-1">
+          <div className="flex gap-2">
+            <Input
+              type="number"
+              min={0}
+              className="h-9 flex-1"
+              placeholder={t("dealTotal")}
+              value={dealTotal}
+              onChange={(e) => setDealTotal(e.target.value)}
+              dir="ltr"
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              className="h-9 shrink-0"
+              onClick={applyDealTotal}
+              disabled={!dealTotal || cartPcs < 1}
+            >
+              {t("splitDealPrices")}
+            </Button>
+          </div>
+          <AmountInWords value={dealTotal} />
         </div>
       ) : null}
 
       <div className="grid grid-cols-2 gap-2">
-        <Input
-          type="number"
-          min={0}
-          className="h-9"
-          placeholder={t("discount")}
-          value={discountAmount}
-          onChange={(e) => setDiscountAmount(e.target.value)}
-        />
+        <div className="space-y-1">
+          <Input
+            type="number"
+            min={0}
+            className="h-9"
+            placeholder={t("discount")}
+            value={discountAmount}
+            onChange={(e) => setDiscountAmount(e.target.value)}
+          />
+          <AmountInWords value={discountAmount} />
+        </div>
         <Select value={paymentMethod} onValueChange={setPaymentMethod}>
           <SelectTrigger className="h-9 w-full">
             <SelectValue>
@@ -785,14 +793,17 @@ export default function PosPage({ shopAccessOk, session }) {
             />
           </div>
           {paymentMethod === "CREDIT" ? (
-            <Input
-              type="number"
-              min={0}
-              className="h-9"
-              value={amountPaidNow}
-              onChange={(e) => setAmountPaidNow(e.target.value)}
-              placeholder={t("paidNowOptional")}
-            />
+            <div className="space-y-1">
+              <Input
+                type="number"
+                min={0}
+                className="h-9"
+                value={amountPaidNow}
+                onChange={(e) => setAmountPaidNow(e.target.value)}
+                placeholder={t("paidNowOptional")}
+              />
+              <AmountInWords value={amountPaidNow} />
+            </div>
           ) : null}
         </div>
       ) : null}

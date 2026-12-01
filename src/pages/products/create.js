@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/router";
 import { toast } from "sonner";
-import { AppShell, AccessBlocked, PageCard } from "@/components/layout/AppShell";
+import {
+  AppShell,
+  AccessBlocked,
+  PageCard,
+  formatPKR,
+} from "@/components/layout/AppShell";
 import { requirePageSession } from "@/lib/page-auth";
+import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { AmountInWords } from "@/components/ui/AmountInWords";
 import {
   Select,
   SelectContent,
@@ -23,8 +30,10 @@ function stockKey(color, size) {
 
 export default function CreateProductPage({ shopAccessOk }) {
   const router = useRouter();
+  const { t } = useLanguage();
   const [brands, setBrands] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
   const [hasColor, setHasColor] = useState(false);
   const [hasSize, setHasSize] = useState(false);
   const [colorInput, setColorInput] = useState("");
@@ -36,10 +45,12 @@ export default function CreateProductPage({ shopAccessOk }) {
     articleNo: "",
     brandId: "",
     categoryId: "",
+    supplierId: "",
     description: "",
     defaultPurchasePrice: "",
     defaultSalePrice: "",
     simpleStock: "",
+    amountPaidNow: "",
   });
   const [loading, setLoading] = useState(false);
 
@@ -48,9 +59,11 @@ export default function CreateProductPage({ shopAccessOk }) {
     Promise.all([
       fetch("/api/brands").then((r) => r.json()),
       fetch("/api/categories").then((r) => r.json()),
-    ]).then(([b, c]) => {
+      fetch("/api/suppliers").then((r) => r.json()),
+    ]).then(([b, c, s]) => {
       setBrands(b.brands || []);
       setCategories(c.categories || []);
+      setSuppliers(s.suppliers || []);
     });
   }, [shopAccessOk]);
 
@@ -135,6 +148,18 @@ export default function CreateProductPage({ shopAccessOk }) {
 
   async function onSubmit(e) {
     e.preventDefault();
+    const purchase = Number(form.defaultPurchasePrice);
+    const sale = Number(form.defaultSalePrice);
+    if (
+      form.defaultPurchasePrice === "" ||
+      !Number.isFinite(purchase) ||
+      purchase <= 0
+    ) {
+      return toast.error(t("purchasePriceRequired"));
+    }
+    if (form.defaultSalePrice === "" || !Number.isFinite(sale) || sale <= 0) {
+      return toast.error(t("salePriceRequired"));
+    }
     if (hasColor && !colorList.length) {
       return toast.error("Add at least one color");
     }
@@ -145,6 +170,32 @@ export default function CreateProductPage({ shopAccessOk }) {
     const variants = buildVariants();
     if (!variants.length) return toast.error("Add at least one variant");
 
+    const openingStock = variants.reduce(
+      (s, v) => s + Number(v.stockQuantity || 0),
+      0,
+    );
+    const openingCost = variants.reduce(
+      (s, v) => s + Number(v.stockQuantity || 0) * Number(v.purchasePrice || 0),
+      0,
+    );
+
+    let amountPaidNow = 0;
+    if (form.supplierId && openingStock > 0) {
+      if (
+        form.amountPaidNow !== "" &&
+        form.amountPaidNow != null &&
+        String(form.amountPaidNow).trim() !== ""
+      ) {
+        amountPaidNow = Number(form.amountPaidNow);
+        if (!Number.isFinite(amountPaidNow) || amountPaidNow < 0) {
+          return toast.error(t("enterValidAmount"));
+        }
+        if (amountPaidNow > openingCost) {
+          return toast.error(t("paidExceedsPurchase"));
+        }
+      }
+    }
+
     setLoading(true);
     const res = await fetch("/api/products", {
       method: "POST",
@@ -154,28 +205,53 @@ export default function CreateProductPage({ shopAccessOk }) {
         articleNo: form.articleNo || null,
         brandId: form.brandId || null,
         categoryId: form.categoryId || null,
+        supplierId: form.supplierId || null,
         description: form.description || null,
         hasColor,
         hasSize,
-        defaultPurchasePrice: Number(form.defaultPurchasePrice || 0),
-        defaultSalePrice: Number(form.defaultSalePrice || 0),
+        defaultPurchasePrice: purchase,
+        defaultSalePrice: sale,
+        amountPaidNow: form.supplierId && openingStock > 0 ? amountPaidNow : 0,
         variants,
       }),
     });
     const data = await res.json();
     setLoading(false);
     if (!res.ok) return toast.error(data.error);
-    toast.success("Product created");
-    router.push("/products");
+    if (data.supplierDue > 0) {
+      toast.success(
+        t("supplierCreditCreated", { due: formatPKR(data.supplierDue) }),
+      );
+    } else {
+      toast.success(t("productCreated") || "Product created");
+    }
+    router.push(
+      form.supplierId ? `/suppliers/${form.supplierId}` : "/products",
+    );
   }
 
   if (!shopAccessOk) return <AccessBlocked />;
 
-  const previewCount = buildVariants().length;
-  const previewStock = buildVariants().reduce(
+  const previewVariants = buildVariants();
+  const previewCount = previewVariants.length;
+  const previewStock = previewVariants.reduce(
     (sum, v) => sum + (v.stockQuantity || 0),
-    0
+    0,
   );
+  const previewPurchaseCost = previewVariants.reduce(
+    (sum, v) =>
+      sum + Number(v.stockQuantity || 0) * Number(v.purchasePrice || 0),
+    0,
+  );
+  const paidNowNum = Number(form.amountPaidNow || 0);
+  const previewSupplierDue =
+    form.supplierId && previewStock > 0
+      ? Math.max(
+          0,
+          previewPurchaseCost -
+            (Number.isFinite(paidNowNum) && paidNowNum > 0 ? paidNowNum : 0),
+        )
+      : 0;
 
   return (
     <AppShell title="Create Product">
@@ -246,8 +322,9 @@ export default function CreateProductPage({ shopAccessOk }) {
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Optional">
                     {form.categoryId
-                      ? categories.find((c) => String(c._id) === form.categoryId)
-                          ?.name || "Selected category"
+                      ? categories.find(
+                          (c) => String(c._id) === form.categoryId,
+                        )?.name || "Selected category"
                       : "No category"}
                   </SelectValue>
                 </SelectTrigger>
@@ -262,10 +339,43 @@ export default function CreateProductPage({ shopAccessOk }) {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Purchase price</Label>
+              <Label>Supplier</Label>
+              <Select
+                value={form.supplierId || "__none"}
+                onValueChange={(v) =>
+                  setForm((f) => ({
+                    ...f,
+                    supplierId: v === "__none" ? "" : String(v),
+                  }))
+                }
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Optional">
+                    {form.supplierId
+                      ? suppliers.find((s) => String(s._id) === form.supplierId)
+                          ?.name || "Selected supplier"
+                      : "No supplier"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none">No supplier</SelectItem>
+                  {suppliers.map((s) => (
+                    <SelectItem key={String(s._id)} value={String(s._id)}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>
+                {t("purchasePrice")} <span className="text-rose-500">*</span>
+              </Label>
               <Input
                 type="number"
-                min={0}
+                min={1}
+                step="1"
+                required
                 value={form.defaultPurchasePrice}
                 onChange={(e) =>
                   setForm((f) => ({
@@ -273,20 +383,26 @@ export default function CreateProductPage({ shopAccessOk }) {
                     defaultPurchasePrice: e.target.value,
                   }))
                 }
-                placeholder="0"
+                placeholder="e.g. 800"
               />
+              <AmountInWords value={form.defaultPurchasePrice} />
             </div>
             <div className="space-y-2">
-              <Label>Listed sale price</Label>
+              <Label>
+                {t("listedSalePrice")} <span className="text-rose-500">*</span>
+              </Label>
               <Input
                 type="number"
-                min={0}
+                min={1}
+                step="1"
+                required
                 value={form.defaultSalePrice}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, defaultSalePrice: e.target.value }))
                 }
-                placeholder="0"
+                placeholder="e.g. 1500"
               />
+              <AmountInWords value={form.defaultSalePrice} />
             </div>
           </div>
 
@@ -403,7 +519,7 @@ export default function CreateProductPage({ shopAccessOk }) {
                         variant={on ? "default" : "outline"}
                         onClick={() =>
                           setSizes((prev) =>
-                            on ? prev.filter((x) => x !== s) : [...prev, s]
+                            on ? prev.filter((x) => x !== s) : [...prev, s],
                           )
                         }
                       >
@@ -481,6 +597,48 @@ export default function CreateProductPage({ shopAccessOk }) {
             </p>
           </PageCard>
         )}
+
+        {form.supplierId && previewStock > 0 ? (
+          <PageCard className="space-y-3 border-amber-500/30 bg-amber-500/5 p-5 md:p-6">
+            <div>
+              <h2 className="text-sm font-semibold">{t("supplierCredit")}</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t("paidToSupplierHint")}
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>{t("paidToSupplierNow")}</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={previewPurchaseCost || undefined}
+                  value={form.amountPaidNow}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, amountPaidNow: e.target.value }))
+                  }
+                  placeholder="0"
+                  dir="ltr"
+                />
+                <AmountInWords value={form.amountPaidNow} />
+              </div>
+              <div className="space-y-1 self-end rounded-xl bg-background/60 px-3 py-2">
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  {t("purchaseTotal")}
+                </p>
+                <p className="font-semibold tabular-nums" dir="ltr">
+                  {formatPKR(previewPurchaseCost)}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {t("supplierDue")}:{" "}
+                  <span className="font-medium tabular-nums" dir="ltr">
+                    {formatPKR(previewSupplierDue)}
+                  </span>
+                </p>
+              </div>
+            </div>
+          </PageCard>
+        ) : null}
 
         <div className="flex gap-3">
           <Button

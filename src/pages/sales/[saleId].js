@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { AmountInWords } from "@/components/ui/AmountInWords";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { connectDB } from "@/lib/db";
 import Shop from "@/models/Shop";
@@ -176,6 +177,7 @@ export default function InvoicePage({ shopAccessOk, initial, shop }) {
                 onChange={(e) => setPayAmount(e.target.value)}
                 placeholder={`Max ${balance}`}
               />
+              <AmountInWords value={payAmount} />
             </div>
             <div className="space-y-1">
               <Label>{t("collectVia")}</Label>
@@ -306,10 +308,11 @@ export default function InvoicePage({ shopAccessOk, initial, shop }) {
                     ? ` (${item.productSnapshot.articleNo})`
                     : ""}
                 </p>
-                {meta ? (
-                  <p className="text-[10px] opacity-80">{meta}</p>
-                ) : null}
-                <div className="flex justify-between gap-2 tabular-nums" dir="ltr">
+                {meta ? <p className="text-[10px] opacity-80">{meta}</p> : null}
+                <div
+                  className="flex justify-between gap-2 tabular-nums"
+                  dir="ltr"
+                >
                   <span>
                     {item.quantity} x {formatPKR(item.finalUnitPrice)}
                   </span>
@@ -335,7 +338,10 @@ export default function InvoicePage({ shopAccessOk, initial, shop }) {
               <span>-{formatPKR(sale.discountAmount)}</span>
             </div>
           ) : null}
-          <div className="flex justify-between gap-2 text-sm font-bold" dir="ltr">
+          <div
+            className="flex justify-between gap-2 text-sm font-bold"
+            dir="ltr"
+          >
             <span>{t("grandTotal")}</span>
             <span>{formatPKR(sale.total)}</span>
           </div>
@@ -367,8 +373,7 @@ export default function InvoicePage({ shopAccessOk, initial, shop }) {
                   dir="ltr"
                 >
                   <span>
-                    {formatDate(p.createdAt)} ·{" "}
-                    {p.paymentMethod}
+                    {formatDate(p.createdAt)} · {p.paymentMethod}
                   </span>
                   <span>{formatPKR(p.amount)}</span>
                 </div>
@@ -395,7 +400,7 @@ export async function getServerSideProps(ctx) {
   const shop = await Shop.findById(auth.props.session.user.shopId).lean();
   const data = await getSaleById(
     auth.props.session.user.shopId,
-    ctx.params.saleId
+    ctx.params.saleId,
   );
 
   return {

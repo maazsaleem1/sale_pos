@@ -15,6 +15,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { AmountInWords } from "@/components/ui/AmountInWords";
 
 function layersForVariant(v) {
   if (Array.isArray(v.costLayers) && v.costLayers.length) return v.costLayers;
@@ -38,6 +46,9 @@ export default function InventoryProductPage({ shopAccessOk }) {
   const [summary, setSummary] = useState(null);
   const [qty, setQty] = useState({});
   const [cost, setCost] = useState({});
+  const [paidNow, setPaidNow] = useState({});
+  const [supplierId, setSupplierId] = useState("");
+  const [suppliers, setSuppliers] = useState([]);
   const [busyId, setBusyId] = useState(null);
 
   async function load() {
@@ -51,7 +62,20 @@ export default function InventoryProductPage({ shopAccessOk }) {
     setProduct(data.product);
     setVariants(data.variants || []);
     setSummary(data.summary || null);
+    const sid = data.product?.supplierId?._id
+      ? String(data.product.supplierId._id)
+      : data.product?.supplierId
+        ? String(data.product.supplierId)
+        : "";
+    setSupplierId(sid);
   }
+
+  useEffect(() => {
+    if (!shopAccessOk) return;
+    fetch("/api/suppliers")
+      .then((r) => r.json())
+      .then((d) => setSuppliers(d.suppliers || []));
+  }, [shopAccessOk]);
 
   useEffect(() => {
     if (shopAccessOk && productId) load();
@@ -92,6 +116,15 @@ export default function InventoryProductPage({ shopAccessOk }) {
       action: resolvedAction,
     };
     if (hasCost) body.purchasePrice = purchasePrice;
+    if (resolvedAction === "add" && supplierId) {
+      body.supplierId = supplierId;
+      const rawPaid = paidNow[productVariantId];
+      if (rawPaid !== undefined && String(rawPaid).trim() !== "") {
+        body.amountPaidNow = Number(rawPaid);
+      } else {
+        body.amountPaidNow = 0;
+      }
+    }
 
     setBusyId(productVariantId);
     try {
@@ -105,18 +138,24 @@ export default function InventoryProductPage({ shopAccessOk }) {
 
       if (resolvedAction === "setCost") {
         toast.success(
-          t("costSetTo", { cost: formatPKR(data.variant?.purchasePrice) })
+          t("costSetTo", { cost: formatPKR(data.variant?.purchasePrice) }),
         );
       } else if (resolvedAction === "remove") {
         if (body.purchasePrice != null && data.variant?.purchasePrice != null) {
           toast.success(
             t("stockRemovedWithAvg", {
               avg: formatPKR(data.variant.purchasePrice),
-            })
+            }),
           );
         } else {
           toast.success(t("stockRemoved"));
         }
+      } else if (data.purchase) {
+        const due = Math.max(
+          0,
+          Number(data.purchase.total) - Number(data.purchase.amountPaid || 0),
+        );
+        toast.success(t("supplierCreditCreated", { due: formatPKR(due) }));
       } else if (
         data.variant?.purchasePrice != null &&
         body.purchasePrice != null
@@ -124,7 +163,7 @@ export default function InventoryProductPage({ shopAccessOk }) {
         toast.success(
           t("stockAddedWithAvg", {
             avg: formatPKR(data.variant.purchasePrice),
-          })
+          }),
         );
       } else {
         toast.success(t("stockAdded"));
@@ -132,6 +171,7 @@ export default function InventoryProductPage({ shopAccessOk }) {
 
       setQty((q) => ({ ...q, [productVariantId]: "" }));
       setCost((c) => ({ ...c, [productVariantId]: "" }));
+      setPaidNow((p) => ({ ...p, [productVariantId]: "" }));
       load();
     } finally {
       setBusyId(null);
@@ -143,6 +183,7 @@ export default function InventoryProductPage({ shopAccessOk }) {
   const meta = [
     product?.articleNo,
     product?.brandId?.name,
+    product?.supplierId?.name,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -165,9 +206,39 @@ export default function InventoryProductPage({ shopAccessOk }) {
             {t("back")}
           </Button>
         </Link>
-        {meta ? (
-          <p className="text-sm text-muted-foreground">{meta}</p>
-        ) : null}
+        {meta ? <p className="text-sm text-muted-foreground">{meta}</p> : null}
+      </div>
+
+      <div className="mb-4 grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label>{t("supplier")}</Label>
+          <Select
+            value={supplierId || "__none"}
+            onValueChange={(v) =>
+              setSupplierId(v === "__none" ? "" : String(v))
+            }
+          >
+            <SelectTrigger className="w-full">
+              <SelectValue>
+                {supplierId
+                  ? suppliers.find((s) => String(s._id) === supplierId)?.name ||
+                    t("supplier")
+                  : t("noSupplier")}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__none">{t("noSupplier")}</SelectItem>
+              {suppliers.map((s) => (
+                <SelectItem key={String(s._id)} value={String(s._id)}>
+                  {s.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <p className="self-end text-xs text-muted-foreground sm:pb-2">
+          {t("paidToSupplierHint")}
+        </p>
       </div>
 
       {summary ? (
@@ -197,7 +268,10 @@ export default function InventoryProductPage({ shopAccessOk }) {
               <p className="text-2xl font-semibold tabular-nums" dir="ltr">
                 {formatPKR(summary.soldCost)}
               </p>
-              <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400" dir="ltr">
+              <p
+                className="mt-1 text-xs text-emerald-600 dark:text-emerald-400"
+                dir="ltr"
+              >
                 {t("soldProfit")}: {formatPKR(summary.soldProfit)}
               </p>
             </CardContent>
@@ -235,7 +309,9 @@ export default function InventoryProductPage({ shopAccessOk }) {
       <div className="space-y-4">
         {variants.map((v) => {
           const layers = layersForVariant(v);
-          const variantLabel = [v.color, v.size].filter(Boolean).join(" / ") || t("defaultVariant");
+          const variantLabel =
+            [v.color, v.size].filter(Boolean).join(" / ") ||
+            t("defaultVariant");
           const busy = busyId === v._id;
 
           return (
@@ -264,7 +340,10 @@ export default function InventoryProductPage({ shopAccessOk }) {
                       <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
                         {t("avgCost")}
                       </p>
-                      <p className="mt-1 text-base font-semibold tabular-nums" dir="ltr">
+                      <p
+                        className="mt-1 text-base font-semibold tabular-nums"
+                        dir="ltr"
+                      >
                         {formatPKR(v.purchasePrice)}
                       </p>
                     </div>
@@ -272,7 +351,10 @@ export default function InventoryProductPage({ shopAccessOk }) {
                       <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
                         {t("stockCostValue")}
                       </p>
-                      <p className="mt-1 text-base font-semibold tabular-nums" dir="ltr">
+                      <p
+                        className="mt-1 text-base font-semibold tabular-nums"
+                        dir="ltr"
+                      >
                         {formatPKR(v.stockCostValue)}
                       </p>
                     </div>
@@ -348,7 +430,31 @@ export default function InventoryProductPage({ shopAccessOk }) {
                           setCost((c) => ({ ...c, [v._id]: e.target.value }))
                         }
                       />
+                      <AmountInWords value={cost[v._id]} />
                     </div>
+                    {supplierId ? (
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <Label htmlFor={`paid-${v._id}`}>
+                          {t("paidToSupplierNow")}
+                        </Label>
+                        <Input
+                          id={`paid-${v._id}`}
+                          type="number"
+                          min={0}
+                          placeholder="0"
+                          title={t("paidToSupplierHint")}
+                          value={paidNow[v._id] ?? ""}
+                          onChange={(e) =>
+                            setPaidNow((p) => ({
+                              ...p,
+                              [v._id]: e.target.value,
+                            }))
+                          }
+                          dir="ltr"
+                        />
+                        <AmountInWords value={paidNow[v._id]} />
+                      </div>
+                    ) : null}
                   </div>
 
                   <div className="grid gap-2 sm:grid-cols-3">

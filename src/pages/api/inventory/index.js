@@ -66,8 +66,8 @@ export default async function handler(req, res) {
       return jsonError(res, 400, parsed.error.issues[0]?.message || "Invalid");
     }
     try {
-      const variant = await stockIn(shopId, auth.session.user.id, parsed.data);
-      return res.json({ variant });
+      const result = await stockIn(shopId, auth.session.user.id, parsed.data);
+      return res.json(result);
     } catch (err) {
       return jsonError(res, 400, err.message);
     }
