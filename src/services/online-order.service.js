@@ -129,8 +129,12 @@ export async function listOnlineOrders(shopId, { status, q } = {}) {
 export async function getOnlineOrder(shopId, orderId) {
   const order = await OnlineOrder.findOne({ _id: orderId, shopId }).lean();
   if (!order) return null;
+  const items = await enrichOrderItemsFromProducts(shopId, order.items || [], {
+    forceProductDetails: true,
+  });
   return {
     ...order,
+    items,
     id: String(order._id),
     nextStatus: getNextOrderStatus(order.status),
   };
@@ -294,28 +298,60 @@ export async function resendOnlineOrderEmail(shopId, orderId) {
   return sendOrderConfirmationEmail(order);
 }
 
-/** Enrich item names from Product if missing */
-export async function enrichOrderItemsFromProducts(shopId, items) {
+/**
+ * Enrich order lines from Product (image, type, article, colour photo).
+ * @param {{ forceProductDetails?: boolean }} [opts]
+ */
+export async function enrichOrderItemsFromProducts(shopId, items, opts = {}) {
+  const force = !!opts.forceProductDetails;
   const out = [];
   for (const item of items) {
     const copy = { ...item };
     if (
-      (!copy.productName || !copy.imageUrl) &&
       copy.productId &&
-      mongoose.Types.ObjectId.isValid(String(copy.productId))
+      mongoose.Types.ObjectId.isValid(String(copy.productId)) &&
+      (force ||
+        !copy.productName ||
+        !copy.imageUrl ||
+        !copy.sku ||
+        !copy.productType)
     ) {
       const p = await Product.findOne({
         _id: copy.productId,
         shopId,
       })
-        .select("productName images articleNo")
+        .select(
+          "productName images articleNo productType description websiteColors onlineSalePrice defaultSalePrice",
+        )
         .lean();
       if (p) {
         copy.productName = copy.productName || p.productName;
         copy.sku = copy.sku || p.articleNo || null;
+        copy.productType = copy.productType || p.productType || null;
+        copy.description = p.description || null;
+
+        const colorName = copy.color
+          ? String(copy.color).trim().toLowerCase()
+          : "";
+        const colorMatch = colorName
+          ? (p.websiteColors || []).find(
+              (c) =>
+                String(c.name || "")
+                  .trim()
+                  .toLowerCase() === colorName,
+            )
+          : null;
+
         copy.imageUrl =
           copy.imageUrl ||
+          colorMatch?.imageUrl ||
           (Array.isArray(p.images) && p.images[0] ? p.images[0] : null);
+
+        copy.colorHex = colorMatch?.hex || copy.colorHex || null;
+        if (copy.unitPrice == null || copy.unitPrice === "") {
+          copy.unitPrice =
+            p.onlineSalePrice != null ? p.onlineSalePrice : p.defaultSalePrice;
+        }
       }
     }
     out.push(copy);

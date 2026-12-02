@@ -118,6 +118,10 @@ export const translations = {
     orderEmailSent: "Confirmation email sent",
     emailNotConfigured: "Email skipped — configure EMAILJS_* env vars",
     trackingNumber: "Tracking #",
+    customerDetails: "Customer details",
+    orderItems: "Order items",
+    noImage: "No image",
+    tax: "Tax",
     reviews: "Reviews",
     reviewsHint:
       "Website product reviews. Approve to show on the store; reject or delete to hide.",
@@ -163,7 +167,8 @@ export const translations = {
     websiteColors: "Website colours",
     websiteColorsHint:
       "Add each colour with its product photo. On the website, clicking that colour swatch shows this image (e.g. White → white shirt photo).",
-    websiteColorsNone: "No website colours yet — add name + image for each colour.",
+    websiteColorsNone:
+      "No website colours yet — add name + image for each colour.",
     websiteColorName: "Colour name",
     websiteColorSwatch: "Swatch",
     websiteColorImage: "Colour photo",
@@ -673,6 +678,10 @@ export const translations = {
     orderEmailSent: "کنفرمیشن ای میل بھیج دی گئی",
     emailNotConfigured: "ای میل چھوڑ دی گئی — EMAILJS_* env سیٹ کریں",
     trackingNumber: "ٹریکنگ #",
+    customerDetails: "کسٹمر کی تفصیل",
+    orderItems: "آرڈر آئٹمز",
+    noImage: "تصویر نہیں",
+    tax: "ٹیکس",
     reviews: "ریویوز",
     reviewsHint:
       "ویب سائٹ پروڈکٹ ریویوز۔ Approve پر اسٹور پر دکھیں؛ Reject/Delete سے چھپ جائیں۔",
@@ -690,8 +699,7 @@ export const translations = {
     productTypeOther: "دیگر (خود لکھیں)",
     productTypeCustom: "کسٹم قسم کا نام",
     productTypeCustomPlaceholder: "جیسے Kurta, Export mix, Cap",
-    productTypeCustomHint:
-      "یہی نام ویب سائٹ پر فلٹر چپ کی طرح دکھے گا۔",
+    productTypeCustomHint: "یہی نام ویب سائٹ پر فلٹر چپ کی طرح دکھے گا۔",
     productTypeCustomRequired: "کسٹم پروڈکٹ قسم کا نام لکھیں",
     productTypeHint:
       "ویب سائٹ فلٹر کے لیے۔ Pants/Trouser = 28–44؛ T-Shirt/Shirt = S–XXL۔ Other سے اپنا نام لکھیں۔",

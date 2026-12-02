@@ -89,6 +89,21 @@ export default function OnlineOrdersPage({ shopAccessOk }) {
     [orders],
   );
 
+  async function openOrder(order) {
+    const id = order._id || order.id;
+    const res = await fetch(`/api/online-orders?id=${id}`);
+    const data = await res.json();
+    if (!res.ok) {
+      toast.error(data.error || "Failed");
+      setSelected(order);
+      return;
+    }
+    setSelected({
+      ...data.order,
+      nextStatus: data.order.nextStatus || getNextFromSelected(data.order),
+    });
+  }
+
   async function applyStatus(order, nextStatus) {
     const res = await fetch("/api/online-orders", {
       method: "PATCH",
@@ -154,7 +169,12 @@ export default function OnlineOrdersPage({ shopAccessOk }) {
           onChange={(e) => setQ(e.target.value)}
           placeholder={t("searchOrders")}
         />
-        <Button type="button" variant="outline" onClick={load} disabled={loading}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={load}
+          disabled={loading}
+        >
           {t("search")}
         </Button>
       </div>
@@ -194,7 +214,7 @@ export default function OnlineOrdersPage({ shopAccessOk }) {
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => setSelected(o)}
+                      onClick={() => openOrder(o)}
                     >
                       {t("view")}
                     </Button>
@@ -234,7 +254,10 @@ export default function OnlineOrdersPage({ shopAccessOk }) {
             ))}
             {!orders.length ? (
               <TableRow>
-                <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
+                <TableCell
+                  colSpan={6}
+                  className="py-10 text-center text-sm text-muted-foreground"
+                >
                   <PackageSearch className="mx-auto mb-2 size-8 opacity-40" />
                   {t("noOnlineOrders")}
                 </TableCell>
@@ -246,60 +269,163 @@ export default function OnlineOrdersPage({ shopAccessOk }) {
 
       {selected ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-background p-5 shadow-xl">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-border bg-background p-5 shadow-xl">
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold">{selected.orderNumber}</h2>
-                <Badge className="mt-1" variant={statusVariant(selected.status)}>
+                <h2 className="text-base font-semibold">
+                  {selected.orderNumber}
+                </h2>
+                <Badge
+                  className="mt-1"
+                  variant={statusVariant(selected.status)}
+                >
                   {selected.status}
                 </Badge>
               </div>
-              <Button type="button" variant="ghost" size="sm" onClick={() => setSelected(null)}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelected(null)}
+              >
                 {t("close")}
               </Button>
             </div>
-            <div className="space-y-2 text-sm">
-              <p>
-                <span className="text-muted-foreground">{t("customer")}:</span>{" "}
-                {selected.customer?.name}
-              </p>
-              <p>
-                <span className="text-muted-foreground">{t("phone")}:</span>{" "}
-                {selected.customer?.phone || "-"}
-              </p>
-              <p>
-                <span className="text-muted-foreground">Email:</span>{" "}
-                {selected.customer?.email || "-"}
-              </p>
-              <p>
-                <span className="text-muted-foreground">{t("address")}:</span>{" "}
-                {selected.shippingAddress}
-              </p>
-              {selected.trackingNumber ? (
+
+            <div className="rounded-xl border border-border bg-muted/40 p-3 text-sm">
+              <p className="font-medium">{t("customerDetails")}</p>
+              <div className="mt-2 space-y-1">
                 <p>
-                  <span className="text-muted-foreground">{t("trackingNumber")}:</span>{" "}
-                  {selected.trackingNumber}
+                  <span className="text-muted-foreground">
+                    {t("customer")}:
+                  </span>{" "}
+                  {selected.customer?.name}
                 </p>
-              ) : null}
+                <p>
+                  <span className="text-muted-foreground">{t("phone")}:</span>{" "}
+                  {selected.customer?.phone || "-"}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">Email:</span>{" "}
+                  {selected.customer?.email || "-"}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">{t("address")}:</span>{" "}
+                  {selected.shippingAddress}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">
+                    {t("paymentMethod")}:
+                  </span>{" "}
+                  {selected.paymentMethod || "COD"}
+                </p>
+                {selected.trackingNumber ? (
+                  <p>
+                    <span className="text-muted-foreground">
+                      {t("trackingNumber")}:
+                    </span>{" "}
+                    {selected.trackingNumber}
+                  </p>
+                ) : null}
+              </div>
             </div>
-            <ul className="mt-4 space-y-2 border-t border-border pt-3">
-              {(selected.items || []).map((item, idx) => (
-                <li key={idx} className="flex justify-between gap-3 text-sm">
-                  <span>
-                    {item.productName}
-                    {item.size ? ` · ${item.size}` : ""}
-                    {item.color ? ` · ${item.color}` : ""} × {item.quantity}
-                  </span>
-                  <span>{formatPKR(item.unitPrice * item.quantity)}</span>
-                </li>
-              ))}
-            </ul>
+
+            <div className="mt-4 border-t border-border pt-3">
+              <p className="mb-2 text-sm font-medium">{t("orderItems")}</p>
+              <ul className="space-y-3">
+                {(selected.items || []).map((item, idx) => {
+                  const lineTotal =
+                    Number(item.unitPrice || 0) * Number(item.quantity || 0);
+                  return (
+                    <li
+                      key={idx}
+                      className="flex gap-3 rounded-xl border border-border p-3"
+                    >
+                      <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
+                        {item.imageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={item.imageUrl}
+                            alt={item.productName || "Product"}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-[10px] text-muted-foreground">
+                            {t("noImage")}
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium leading-snug">
+                          {item.productName || t("product")}
+                        </p>
+                        {item.productType ? (
+                          <p className="text-xs text-muted-foreground">
+                            {t("productType")}: {item.productType}
+                          </p>
+                        ) : null}
+                        {item.sku ? (
+                          <p className="text-xs text-muted-foreground">
+                            {t("articleNo")}: {item.sku}
+                          </p>
+                        ) : null}
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                          {item.size ? (
+                            <span className="rounded-md border border-border px-1.5 py-0.5">
+                              {t("size")}: {item.size}
+                            </span>
+                          ) : null}
+                          {item.color ? (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5">
+                              <span
+                                className="inline-block size-3 rounded-full border border-border"
+                                style={{
+                                  backgroundColor: item.colorHex || "#ccc",
+                                }}
+                              />
+                              {t("color")}: {item.color}
+                            </span>
+                          ) : null}
+                          <span className="rounded-md border border-border px-1.5 py-0.5">
+                            {t("qty")}: {item.quantity}
+                          </span>
+                        </div>
+                        {item.description ? (
+                          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                            {item.description}
+                          </p>
+                        ) : null}
+                        <div className="mt-2 flex flex-wrap justify-between gap-2 text-sm">
+                          <span className="text-muted-foreground">
+                            {formatPKR(item.unitPrice)} × {item.quantity}
+                          </span>
+                          <span className="font-semibold">
+                            {formatPKR(lineTotal)}
+                          </span>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
             <div className="mt-3 space-y-1 border-t border-border pt-3 text-sm">
+              <div className="flex justify-between">
+                <span>{t("subtotal")}</span>
+                <span>{formatPKR(selected.subtotal)}</span>
+              </div>
               <div className="flex justify-between">
                 <span>{t("shipping")}</span>
                 <span>{formatPKR(selected.shipping)}</span>
               </div>
-              <div className="flex justify-between font-semibold">
+              {Number(selected.tax) > 0 ? (
+                <div className="flex justify-between">
+                  <span>{t("tax")}</span>
+                  <span>{formatPKR(selected.tax)}</span>
+                </div>
+              ) : null}
+              <div className="flex justify-between text-base font-semibold">
                 <span>{t("total")}</span>
                 <span>{formatPKR(selected.totalAmount)}</span>
               </div>
