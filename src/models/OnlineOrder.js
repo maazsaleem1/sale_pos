@@ -52,6 +52,10 @@ const OnlineOrderSchema = new mongoose.Schema(
     totalAmount: { type: Number, default: 0 },
     trackingNumber: { type: String, default: null },
     stockDeducted: { type: Boolean, default: false },
+    /** Customer confirmation email via EmailJS */
+    confirmationEmailSent: { type: Boolean, default: false },
+    confirmationEmailSentAt: { type: Date, default: null },
+    confirmationEmailCount: { type: Number, default: 0 },
     notes: { type: String, default: null },
   },
   { timestamps: true },
@@ -59,10 +63,7 @@ const OnlineOrderSchema = new mongoose.Schema(
 
 OnlineOrderSchema.index({ shopId: 1, createdAt: -1 });
 OnlineOrderSchema.index({ shopId: 1, status: 1, createdAt: -1 });
-OnlineOrderSchema.index(
-  { shopId: 1, orderNumber: 1 },
-  { unique: true },
-);
+OnlineOrderSchema.index({ shopId: 1, orderNumber: 1 }, { unique: true });
 
 export default mongoose.models.OnlineOrder ||
   mongoose.model("OnlineOrder", OnlineOrderSchema);

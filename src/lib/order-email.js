@@ -1,7 +1,7 @@
 const DEFAULT_SHIPPING_PKR = 249;
 
 const STATUS_MESSAGES = {
-  Pending: "We've received your order and will process it soon.",
+  Pending: "We've received your order and will notify you when it ships.",
   Accepted: "We've accepted your order and will process it shortly.",
   Shipped:
     "Your order has been shipped! Tracking details are included below when available.",
@@ -9,10 +9,20 @@ const STATUS_MESSAGES = {
     "Thank you for your order. Your order has been delivered. Happy shopping!",
 };
 
+const STATUS_BADGE = {
+  Pending: "Confirmed",
+  Accepted: "Accepted",
+  Shipped: "Shipped",
+  Delivered: "Delivered",
+  Cancelled: "Cancelled",
+};
+
 export function formatPricePkr(price) {
-  return `Rs. ${(Number.parseFloat(price) || 0).toLocaleString("en-PK", {
+  const formatted = (Number.parseFloat(price) || 0).toLocaleString("en-PK", {
     maximumFractionDigits: 0,
-  })}`;
+  });
+  // Match Dressify EmailJS template (`Rs. 1,800`)
+  return `Rs. ${formatted}`;
 }
 
 export function getOrderCostBreakdown(order = {}) {
@@ -33,65 +43,295 @@ export function getOrderCostBreakdown(order = {}) {
   }
 
   const tax = Number.parseFloat(order.tax ?? 0) || 0;
+  const discount = Number.parseFloat(order.discount ?? 0) || 0;
   const subtotal = Number.parseFloat(order.subtotal) || itemsSubtotal;
   const total =
-    Number.parseFloat(order.totalAmount) || subtotal + shipping + tax;
+    Number.parseFloat(order.totalAmount) ||
+    subtotal + shipping + tax - discount;
 
   return {
     subtotal: Math.round(subtotal),
     shipping: Math.round(shipping),
     tax: Math.round(tax),
+    discount: Math.round(discount),
     total: Math.round(total),
   };
 }
 
-export function formatOrderForEmail(order, websiteLink) {
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function brandFromShop(shop) {
+  const name =
+    shop?.shopName || process.env.NEXT_PUBLIC_BRAND_NAME || "Dressify";
+  const tagline =
+    shop?.marketName ||
+    process.env.NEXT_PUBLIC_BRAND_TAGLINE ||
+    "Contemporary clothing";
+  const supportEmail =
+    process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@dressify.com";
+  const website =
+    process.env.NEXT_PUBLIC_WEBSITE_URL || "https://dressifyclothing.com";
+  return { name, tagline, supportEmail, website };
+}
+
+/**
+ * Template params for EmailJS (+ html_content for the designed layout).
+ */
+export function formatOrderForEmail(order, shop) {
   const cost = getOrderCostBreakdown(order);
+  const brand = brandFromShop(shop);
   const orderDate = order.orderDate || order.createdAt || new Date();
   const dateLabel = new Date(orderDate).toLocaleDateString("en-PK", {
     day: "numeric",
     month: "long",
     year: "numeric",
   });
+  const statusLabel = STATUS_BADGE[order.status] || order.status || "Confirmed";
+  const firstName = String(order.customer?.name || "there")
+    .trim()
+    .split(/\s+/)[0];
 
-  return {
+  const lineItems = (order.items || []).map((item) => {
+    const qty = Number(item.quantity) || 0;
+    const unit = Number(item.unitPrice) || 0;
+    const size = item.size || "";
+    const color = item.color || "";
+    const meta = [color, size].filter(Boolean).join(" / ");
+    return {
+      image_url: item.imageUrl || "https://via.placeholder.com/72x72?text=Item",
+      name: item.productName || "Product",
+      units: qty,
+      size,
+      color,
+      meta,
+      size_label: size ? ` · Size: ${size}` : "",
+      price: formatPricePkr(unit * qty),
+    };
+  });
+
+  const params = {
     order_id: order.orderNumber,
     email: order.customer?.email || "",
     customer_name: order.customer?.name || "",
+    customer_first_name: firstName,
     customer_phone: order.customer?.phone || "",
     shipping_address: order.shippingAddress || "",
     payment_method: order.paymentMethod || "COD",
     order_date: dateLabel,
+    order_status: statusLabel,
     status_message:
       STATUS_MESSAGES[order.status] ||
       "We'll send you tracking information when the order ships.",
-    website_link: websiteLink || process.env.NEXT_PUBLIC_WEBSITE_URL || "",
-    orders: (order.items || []).map((item) => {
-      const qty = Number(item.quantity) || 0;
-      const unit = Number(item.unitPrice) || 0;
-      const size = item.size || "";
-      return {
-        image_url:
-          item.imageUrl || "https://via.placeholder.com/64?text=Product",
-        name: item.productName || "Product",
-        units: qty,
-        size,
-        size_label: size ? ` · Size: ${size}` : "",
-        price: formatPricePkr(unit * qty),
-      };
-    }),
+    brand_name: brand.name,
+    brand_tagline: brand.tagline,
+    support_email: brand.supportEmail,
+    website_link: brand.website,
+    order_link: `${brand.website.replace(/\/$/, "")}/order-success`,
+    estimated_delivery: "3 – 5 business days",
+    orders: lineItems,
+    cost_subtotal: formatPricePkr(cost.subtotal),
     cost_shipping: formatPricePkr(cost.shipping),
     cost_tax: formatPricePkr(cost.tax),
+    cost_discount:
+      cost.discount > 0 ? `- ${formatPricePkr(cost.discount)}` : "",
     cost_total: formatPricePkr(cost.total),
+    /** Nested cost — some older EmailJS templates use cost.shipping */
+    cost: {
+      shipping: formatPricePkr(cost.shipping),
+      tax: formatPricePkr(cost.tax),
+      total: formatPricePkr(cost.total),
+    },
+    currency: "Rs.",
   };
+
+  params.html_content = buildOrderConfirmationHtml(params, lineItems, cost);
+  return params;
+}
+
+/**
+ * HTML matching the order-confirmation mockup (table layout for email clients).
+ */
+export function buildOrderConfirmationHtml(params, lineItems, cost) {
+  const itemsHtml = (lineItems || [])
+    .map(
+      (item) => `
+      <tr>
+        <td style="padding:14px 0;border-bottom:1px solid #ececec;vertical-align:top;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td width="72" style="vertical-align:top;">
+                <img src="${escapeHtml(item.image_url)}" width="64" height="64" alt="" style="display:block;border-radius:8px;object-fit:cover;border:1px solid #eee;" />
+              </td>
+              <td style="padding-left:14px;vertical-align:top;">
+                <div style="font-size:15px;font-weight:600;color:#111;line-height:1.35;">${escapeHtml(item.name)}</div>
+                ${
+                  item.meta
+                    ? `<div style="margin-top:4px;font-size:13px;color:#777;">${escapeHtml(item.meta)}</div>`
+                    : ""
+                }
+                <div style="margin-top:4px;font-size:13px;color:#777;">Qty: ${escapeHtml(item.units)}</div>
+              </td>
+              <td style="vertical-align:top;text-align:right;white-space:nowrap;font-size:15px;font-weight:600;color:#111;">
+                ${escapeHtml(item.price)}
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>`,
+    )
+    .join("");
+
+  const discountRow =
+    cost?.discount > 0
+      ? `<tr>
+          <td style="padding:6px 0;font-size:14px;color:#666;">Discount</td>
+          <td style="padding:6px 0;font-size:14px;color:#111;text-align:right;">${escapeHtml(params.cost_discount)}</td>
+        </tr>`
+      : "";
+
+  const taxRow =
+    cost?.tax > 0
+      ? `<tr>
+          <td style="padding:6px 0;font-size:14px;color:#666;">Tax</td>
+          <td style="padding:6px 0;font-size:14px;color:#111;text-align:right;">${escapeHtml(params.cost_tax)}</td>
+        </tr>`
+      : "";
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Order confirmation</title>
+</head>
+<body style="margin:0;padding:0;background:#f3f3f3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f3f3;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.06);">
+          <tr>
+            <td style="background:#111111;padding:22px 28px;text-align:center;">
+              <div style="font-size:20px;font-weight:700;letter-spacing:0.08em;color:#ffffff;text-transform:uppercase;">${escapeHtml(params.brand_name)}</div>
+              <div style="margin-top:4px;font-size:12px;color:#cfcfcf;letter-spacing:0.04em;">${escapeHtml(params.brand_tagline)}</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:32px 28px 8px;text-align:center;">
+              <div style="display:inline-block;width:48px;height:48px;line-height:48px;border-radius:50%;background:#16a34a;color:#fff;font-size:24px;font-weight:700;">✓</div>
+              <h1 style="margin:16px 0 6px;font-size:24px;line-height:1.25;font-weight:700;color:#111;">Thank You for Your Order!</h1>
+              <p style="margin:0;font-size:14px;color:#666;">Your order has been successfully placed.</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 28px 8px;">
+              <p style="margin:0 0 10px;font-size:15px;color:#111;">Hi ${escapeHtml(params.customer_first_name)},</p>
+              <p style="margin:0;font-size:14px;line-height:1.6;color:#555;">
+                Thanks for shopping with us. We're getting your order ready and will notify you when it ships.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 28px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f7f7;border-radius:10px;">
+                <tr>
+                  <td style="padding:16px 18px;">
+                    <div style="font-size:13px;color:#666;margin-bottom:8px;"><strong style="color:#111;">Order number:</strong> #${escapeHtml(params.order_id)}</div>
+                    <div style="font-size:13px;color:#666;margin-bottom:8px;"><strong style="color:#111;">Order date:</strong> ${escapeHtml(params.order_date)}</div>
+                    <div style="font-size:13px;color:#666;">
+                      <strong style="color:#111;">Order status:</strong>
+                      <span style="display:inline-block;margin-left:6px;padding:2px 10px;border-radius:999px;background:#dcfce7;color:#166534;font-size:12px;font-weight:600;">${escapeHtml(params.order_status)}</span>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:8px 28px 4px;">
+              <h2 style="margin:0 0 8px;font-size:16px;font-weight:700;color:#111;">Order summary</h2>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                ${itemsHtml}
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:8px 28px 4px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td style="padding:6px 0;font-size:14px;color:#666;">Subtotal</td>
+                  <td style="padding:6px 0;font-size:14px;color:#111;text-align:right;">${escapeHtml(params.cost_subtotal)}</td>
+                </tr>
+                <tr>
+                  <td style="padding:6px 0;font-size:14px;color:#666;">Shipping</td>
+                  <td style="padding:6px 0;font-size:14px;color:#111;text-align:right;">${escapeHtml(params.cost_shipping)}</td>
+                </tr>
+                ${discountRow}
+                ${taxRow}
+                <tr>
+                  <td style="padding:12px 0 4px;font-size:16px;font-weight:700;color:#111;border-top:1px solid #ececec;">Total amount</td>
+                  <td style="padding:12px 0 4px;font-size:16px;font-weight:700;color:#111;text-align:right;border-top:1px solid #ececec;">${escapeHtml(params.cost_total)}</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 28px 8px;">
+              <div style="font-size:13px;font-weight:700;color:#111;margin-bottom:6px;">Shipping address</div>
+              <div style="font-size:14px;line-height:1.55;color:#555;">
+                ${escapeHtml(params.customer_name)}<br />
+                ${escapeHtml(params.shipping_address)}
+              </div>
+              <div style="margin-top:14px;font-size:13px;font-weight:700;color:#111;margin-bottom:4px;">Payment method</div>
+              <div style="font-size:14px;color:#555;">${escapeHtml(params.payment_method)}</div>
+              <div style="margin-top:14px;font-size:13px;font-weight:700;color:#111;margin-bottom:4px;">Estimated delivery</div>
+              <div style="font-size:14px;color:#555;">${escapeHtml(params.estimated_delivery)}</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 28px;">
+              <a href="${escapeHtml(params.order_link)}" style="display:block;text-align:center;background:#111111;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;letter-spacing:0.04em;padding:14px 18px;border-radius:8px;">
+                View Your Order →
+              </a>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:4px 28px 24px;text-align:center;">
+              <div style="font-size:13px;font-weight:700;color:#111;margin-bottom:4px;">Need help?</div>
+              <div style="font-size:13px;color:#666;">
+                Contact us at
+                <a href="mailto:${escapeHtml(params.support_email)}" style="color:#111;font-weight:600;text-decoration:underline;">${escapeHtml(params.support_email)}</a>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="background:#111111;padding:22px 28px;text-align:center;">
+              <div style="font-size:14px;font-weight:700;letter-spacing:0.06em;color:#ffffff;text-transform:uppercase;">${escapeHtml(params.brand_name)}</div>
+              <div style="margin-top:10px;font-size:12px;color:#9a9a9a;">© ${new Date().getFullYear()} ${escapeHtml(params.brand_name)}. All rights reserved.</div>
+              <div style="margin-top:6px;font-size:11px;color:#777;">This email was sent regarding your recent purchase.</div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 }
 
 /**
  * Send via EmailJS REST (optional). Needs env:
  * EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, EMAILJS_PUBLIC_KEY
  * Optional: EMAILJS_PRIVATE_KEY for server sends
+ *
+ * EmailJS template body should be only: {{{html_content}}}
  */
-export async function sendOrderConfirmationEmail(order) {
+export async function sendOrderConfirmationEmail(order, shop) {
   const email = order?.customer?.email;
   if (!email) {
     throw new Error("Customer email is required");
@@ -109,7 +349,7 @@ export async function sendOrderConfirmationEmail(order) {
     };
   }
 
-  const templateParams = formatOrderForEmail(order);
+  const templateParams = formatOrderForEmail(order, shop);
   const body = {
     service_id: serviceId,
     template_id: templateId,
@@ -132,4 +372,4 @@ export async function sendOrderConfirmationEmail(order) {
   return { ok: true };
 }
 
-export { DEFAULT_SHIPPING_PKR, STATUS_MESSAGES };
+export { DEFAULT_SHIPPING_PKR, STATUS_MESSAGES, STATUS_BADGE };

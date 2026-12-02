@@ -33,15 +33,30 @@ async function assertShopPublic(shopId) {
     throw new Error("Valid shopId is required");
   }
   const shop = await Shop.findById(shopId)
-    .select("shopName accessStatus accessEndDate")
+    .select("shopName marketName phone accessStatus accessEndDate")
     .lean();
   if (!shop) throw new Error("Shop not found");
   if (!isShopAccessActive(shop)) throw new Error("Shop catalog unavailable");
   return shop;
 }
 
+async function markConfirmationEmailSent(orderId) {
+  const updated = await OnlineOrder.findByIdAndUpdate(
+    orderId,
+    {
+      $set: {
+        confirmationEmailSent: true,
+        confirmationEmailSentAt: new Date(),
+      },
+      $inc: { confirmationEmailCount: 1 },
+    },
+    { new: true },
+  ).lean();
+  return updated;
+}
+
 export async function createOnlineOrder(data) {
-  await assertShopPublic(data.shopId);
+  const shop = await assertShopPublic(data.shopId);
 
   const items = (data.items || []).map((item) => ({
     productId: item.productId || null,
@@ -82,18 +97,25 @@ export async function createOnlineOrder(data) {
     shipping: computed.shipping,
     tax: computed.tax,
     totalAmount: computed.total,
+    confirmationEmailSent: false,
+    confirmationEmailSentAt: null,
+    confirmationEmailCount: 0,
   });
 
   let emailResult = null;
+  let orderOut = order.toObject();
   if (data.sendEmail !== false) {
     try {
-      emailResult = await sendOrderConfirmationEmail(order.toObject());
+      emailResult = await sendOrderConfirmationEmail(orderOut, shop);
+      if (emailResult?.ok) {
+        orderOut = await markConfirmationEmailSent(order._id);
+      }
     } catch (err) {
       emailResult = { error: err.message };
     }
   }
 
-  return { order: order.toObject(), email: emailResult };
+  return { order: orderOut, email: emailResult };
 }
 
 export async function listOnlineOrders(shopId, { status, q } = {}) {
@@ -295,7 +317,22 @@ export async function updateOnlineOrderStatus(
 export async function resendOnlineOrderEmail(shopId, orderId) {
   const order = await OnlineOrder.findOne({ _id: orderId, shopId }).lean();
   if (!order) throw new Error("Order not found");
-  return sendOrderConfirmationEmail(order);
+
+  const shop = await Shop.findById(shopId)
+    .select("shopName marketName phone")
+    .lean();
+
+  const items = await enrichOrderItemsFromProducts(shopId, order.items || [], {
+    forceProductDetails: true,
+  });
+  const email = await sendOrderConfirmationEmail({ ...order, items }, shop);
+
+  if (email?.ok) {
+    const updated = await markConfirmationEmailSent(orderId);
+    return { email, order: updated };
+  }
+
+  return { email, order };
 }
 
 /**

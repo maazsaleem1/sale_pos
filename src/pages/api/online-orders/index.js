@@ -6,6 +6,7 @@ import {
   getOnlineOrder,
   updateOnlineOrderStatus,
   resendOnlineOrderEmail,
+  getNextOrderStatus,
 } from "@/services/online-order.service";
 
 export default async function handler(req, res) {
@@ -39,7 +40,17 @@ export default async function handler(req, res) {
         const id = body.id || req.query.id;
         if (!id) return jsonError(res, 400, "Order id required");
         const result = await resendOnlineOrderEmail(shopId, id);
-        return res.json({ ok: true, email: result });
+        return res.json({
+          ok: true,
+          email: result.email,
+          order: result.order
+            ? {
+                ...result.order,
+                id: String(result.order._id),
+                nextStatus: getNextOrderStatus(result.order.status),
+              }
+            : undefined,
+        });
       }
 
       const parsed = updateOnlineOrderStatusSchema.safeParse(body);
@@ -50,11 +61,7 @@ export default async function handler(req, res) {
           parsed.error.issues[0]?.message || "Invalid",
         );
       }
-      const result = await updateOnlineOrderStatus(
-        shopId,
-        userId,
-        parsed.data,
-      );
+      const result = await updateOnlineOrderStatus(shopId, userId, parsed.data);
       return res.json(result);
     }
 

@@ -134,7 +134,25 @@ export default function OnlineOrdersPage({ shopAccessOk }) {
     if (data.email?.skipped) {
       return toast.message(data.email.reason || t("emailNotConfigured"));
     }
-    toast.success(t("orderEmailSent"));
+    if (data.email?.error) {
+      return toast.error(data.email.error);
+    }
+    toast.success(
+      order.confirmationEmailSent ? t("orderEmailResent") : t("orderEmailSent"),
+    );
+    if (data.order) {
+      setSelected((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...data.order,
+              nextStatus:
+                data.order.nextStatus || getNextFromSelected(data.order),
+            }
+          : prev,
+      );
+    }
+    load();
   }
 
   if (!shopAccessOk) return <AccessBlocked />;
@@ -206,7 +224,14 @@ export default function OnlineOrdersPage({ shopAccessOk }) {
                 </TableCell>
                 <TableCell>{formatPKR(o.totalAmount)}</TableCell>
                 <TableCell>
-                  <Badge variant={statusVariant(o.status)}>{o.status}</Badge>
+                  <div className="flex flex-col items-start gap-1">
+                    <Badge variant={statusVariant(o.status)}>{o.status}</Badge>
+                    {o.confirmationEmailSent ? (
+                      <span className="text-[10px] font-medium text-emerald-600">
+                        {t("emailSentBadge")}
+                      </span>
+                    ) : null}
+                  </div>
                 </TableCell>
                 <TableCell>
                   <div className="flex flex-wrap gap-1">
@@ -327,6 +352,26 @@ export default function OnlineOrdersPage({ shopAccessOk }) {
                     {selected.trackingNumber}
                   </p>
                 ) : null}
+                <p className="flex flex-wrap items-center gap-2 pt-1">
+                  <span className="text-muted-foreground">
+                    {t("confirmationEmail")}:
+                  </span>
+                  {selected.confirmationEmailSent ? (
+                    <>
+                      <Badge variant="default">{t("emailSentBadge")}</Badge>
+                      {selected.confirmationEmailSentAt ? (
+                        <span className="text-xs text-muted-foreground">
+                          {formatDateTime(selected.confirmationEmailSentAt)}
+                          {selected.confirmationEmailCount > 1
+                            ? ` · ×${selected.confirmationEmailCount}`
+                            : ""}
+                        </span>
+                      ) : null}
+                    </>
+                  ) : (
+                    <Badge variant="secondary">{t("emailNotSentBadge")}</Badge>
+                  )}
+                </p>
               </div>
             </div>
 
@@ -450,7 +495,9 @@ export default function OnlineOrdersPage({ shopAccessOk }) {
                 variant="outline"
                 onClick={() => resendEmail(selected)}
               >
-                {t("sendOrderEmail")}
+                {selected.confirmationEmailSent
+                  ? t("resendOrderEmail")
+                  : t("sendOrderEmail")}
               </Button>
             </div>
           </div>
