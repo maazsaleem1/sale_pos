@@ -55,9 +55,11 @@ PUBLIC_WEBSITE_ORIGINS=https://your-dressify-domain.com,http://localhost:3001
 
 ```http
 GET /api/public/products?shopId={SHOP_ID}
+GET /api/public/products?shopId={SHOP_ID}&productType=Tshirt
 GET /api/public/products?shopId={SHOP_ID}&categoryId={CATEGORY_ID}
 GET /api/public/products?shopId={SHOP_ID}&q=shirt
 GET /api/public/products?shopId={SHOP_ID}&limit=50
+GET /api/public/product-types?shopId={SHOP_ID}
 ```
 
 **Response:**

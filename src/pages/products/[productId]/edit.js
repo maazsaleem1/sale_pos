@@ -34,6 +34,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { ProductImagesField } from "@/components/products/ProductImagesField";
 import { WebsiteSizesField } from "@/components/products/WebsiteSizesField";
 import { WebsiteColorsField } from "@/components/products/WebsiteColorsField";
+import { ProductTypeField } from "@/components/products/ProductTypeField";
+import { productTypeSelectValue } from "@/lib/product-types";
 import { VariantQr } from "@/components/products/VariantQr";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
@@ -64,6 +66,7 @@ export default function EditProductPage({ shopAccessOk }) {
     defaultSalePrice: "",
     isActive: true,
     showOnWebsite: false,
+    productType: "Tshirt",
     onlineSalePrice: "",
     websiteSizes: [],
     websiteColors: [],
@@ -115,6 +118,7 @@ export default function EditProductPage({ shopAccessOk }) {
         defaultSalePrice: String(p.product.defaultSalePrice ?? ""),
         isActive: p.product.isActive !== false,
         showOnWebsite: !!p.product.showOnWebsite,
+        productType: p.product.productType || "Tshirt",
         onlineSalePrice:
           p.product.onlineSalePrice != null
             ? String(p.product.onlineSalePrice)
@@ -262,6 +266,13 @@ export default function EditProductPage({ shopAccessOk }) {
     if (variants.length < 1) {
       return toast.error(t("keepOneVariant"));
     }
+    if (
+      !form.productType ||
+      (productTypeSelectValue(form.productType) === "Other" &&
+        !String(form.productType || "").trim())
+    ) {
+      return toast.error(t("productTypeCustomRequired"));
+    }
     setLoading(true);
     const res = await fetch("/api/products", {
       method: "PATCH",
@@ -278,6 +289,7 @@ export default function EditProductPage({ shopAccessOk }) {
         defaultSalePrice: Number(form.defaultSalePrice),
         isActive: form.isActive,
         showOnWebsite: !!form.showOnWebsite,
+        productType: form.productType || null,
         onlineSalePrice:
           form.onlineSalePrice !== "" && form.onlineSalePrice != null
             ? Number(form.onlineSalePrice)
@@ -349,6 +361,11 @@ export default function EditProductPage({ shopAccessOk }) {
                 placeholder={t("productDescriptionHint")}
               />
             </div>
+            <ProductTypeField
+              productType={form.productType}
+              t={t}
+              onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
+            />
             <div className="space-y-1">
               <Label>{t("brand")}</Label>
               <Select
@@ -492,6 +509,7 @@ export default function EditProductPage({ shopAccessOk }) {
                 onChange={(websiteSizes) =>
                   setForm((f) => ({ ...f, websiteSizes }))
                 }
+                productType={form.productType || "Tshirt"}
                 t={t}
               />
               <WebsiteColorsField

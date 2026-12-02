@@ -88,16 +88,15 @@ export const productSchema = z.object({
   defaultSalePrice: z.coerce.number().min(0),
   isActive: z.boolean().optional().default(true),
   showOnWebsite: z.boolean().optional().default(false),
+  /** Preset (Tshirt, Pants, …) or custom name when admin chose Other */
+  productType: z.string().trim().min(1).max(40).optional().nullable(),
   onlineSalePrice: z.coerce.number().min(0).optional().nullable(),
   images: z
     .array(z.string().trim().min(1))
     .max(4, "Maximum 4 images per product")
     .optional()
     .default([]),
-  websiteSizes: z
-    .array(z.enum(["S", "M", "L", "XL", "XXL"]))
-    .optional()
-    .default([]),
+  websiteSizes: z.array(z.string().trim().min(1)).max(20).optional().default([]),
   websiteColors: z
     .array(
       z.object({
@@ -160,12 +159,14 @@ export const updateProductSchema = z.object({
   defaultSalePrice: z.coerce.number().min(0).optional(),
   isActive: z.boolean().optional(),
   showOnWebsite: z.boolean().optional(),
+  /** Preset or custom type name (from Other) */
+  productType: z.string().trim().min(1).max(40).optional().nullable(),
   onlineSalePrice: z.coerce.number().min(0).optional().nullable(),
   images: z
     .array(z.string().trim().min(1))
     .max(4, "Maximum 4 images per product")
     .optional(),
-  websiteSizes: z.array(z.enum(["S", "M", "L", "XL", "XXL"])).optional(),
+  websiteSizes: z.array(z.string().trim().min(1)).max(20).optional(),
   websiteColors: z
     .array(
       z.object({

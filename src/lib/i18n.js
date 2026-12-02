@@ -98,6 +98,16 @@ export const translations = {
     productDescription: "Description (website)",
     productDescriptionHint:
       "Shown on the website product page. Short fabric / fit details work best.",
+    productType: "Product type",
+    productTypeOther: "Other (write your own)",
+    productTypeCustom: "Custom type name",
+    productTypeCustomPlaceholder: "e.g. Kurta, Export mix, Cap",
+    productTypeCustomHint:
+      "This exact name appears as a filter chip on the website.",
+    productTypeCustomRequired: "Write the custom product type name",
+    productTypeHint:
+      "Used on the website filter (e.g. T-Shirts). Pants/Trouser use waist sizes 28–44; T-Shirt/Shirt use S–XXL. Choose Other to type your own type.",
+    websiteSizesForType: "Sizes for {type}.",
     articleNo: "Article no",
     noBrand: "No brand",
     noCategory: "No category",
@@ -610,6 +620,16 @@ export const translations = {
     productDescription: "تفصیل (ویب سائٹ)",
     productDescriptionHint:
       "ویب سائٹ پروڈکٹ پیج پر دکھے گی۔ کپڑا / فٹ کی مختصر تفصیل بہتر ہے۔",
+    productType: "پروڈکٹ کی قسم",
+    productTypeOther: "دیگر (خود لکھیں)",
+    productTypeCustom: "کسٹم قسم کا نام",
+    productTypeCustomPlaceholder: "جیسے Kurta, Export mix, Cap",
+    productTypeCustomHint:
+      "یہی نام ویب سائٹ پر فلٹر چپ کی طرح دکھے گا۔",
+    productTypeCustomRequired: "کسٹم پروڈکٹ قسم کا نام لکھیں",
+    productTypeHint:
+      "ویب سائٹ فلٹر کے لیے۔ Pants/Trouser = 28–44؛ T-Shirt/Shirt = S–XXL۔ Other سے اپنا نام لکھیں۔",
+    websiteSizesForType: "{type} کے سائز۔",
     articleNo: "آرٹیکل نمبر",
     noBrand: "کوئی برانڈ نہیں",
     noCategory: "کوئی کیٹگری نہیں",

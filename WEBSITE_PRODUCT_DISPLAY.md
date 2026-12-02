@@ -5,9 +5,11 @@ Yeh guide **Dressify / Multikart website** ke liye hai.
 **Zaroori rule:** Website pe **kabhi piece / stock number mat dikhao** (na “5 left”, na qty).  
 Sizes sirf **available vs not available** dikhao — data admin ne POS pe click karke set kiya hota hai.
 
-**API:** `https://sale-pos-eta.vercel.app`  
+**API:** `https://sale-pos-eta.vercel.app` (local: `http://localhost:3001`)  
 ```http
+GET /api/public/product-types?shopId={SHOP_ID}
 GET /api/public/products?shopId={SHOP_ID}
+GET /api/public/products?shopId={SHOP_ID}&productType=Tshirt
 GET /api/public/products?shopId={SHOP_ID}&id={PRODUCT_ID}
 ```
 
@@ -15,17 +17,72 @@ GET /api/public/products?shopId={SHOP_ID}&id={PRODUCT_ID}
 
 ## 1) Admin (POS) kya karta hai
 
-Product → **Website listing**:
+Product create/edit:
 
-1. **Show on website** ON  
-2. **Website available sizes** — S / M / L / XL / XXL pe **click**  
-   - Clicked (green) = website pe available / selectable  
-   - Not clicked (strike) = website pe cross / disabled  
-3. **Website colours** — har colour: name + swatch + **us colour ki product photo**  
-   - Example: White + white t-shirt image; Orange + orange t-shirt image  
-4. Description, gallery images (max 4), optional online sale price  
+1. **Product type** select — T-Shirt / Shirt / Pants / Trouser / Jeans / …  
+2. **Show on website** ON  
+3. **Website sizes** — type ke hisaab se **dynamic**:  
+   - T-Shirt / Shirt / Hoodie → **S M L XL XXL**  
+   - Pants / Trouser / Jeans → **28 30 32 34 36 38 40 42 44**  
+   - Clicked = available; not clicked = cross on website  
+4. **Website colours** — name + swatch + colour photo (click → that image)  
+5. Description, gallery, optional online sale price  
 
-POS inventory stock alag hai — website size/colour **stock count se nahi** aate.
+---
+
+## 1b) Website: product type filter (incl. custom Other)
+
+POS pe **Other** select → admin type name likhta hai (e.g. `Kurta`).  
+Wohi naam website pe filter chip banta hai.
+
+```http
+GET /api/public/product-types?shopId={SHOP_ID}
+```
+
+```json
+{
+  "productTypes": [
+    {
+      "id": "Tshirt",
+      "value": "Tshirt",
+      "name": "T-Shirt",
+      "label": "T-Shirt",
+      "isCustom": false,
+      "productCount": 12
+    },
+    {
+      "id": "Kurta",
+      "value": "Kurta",
+      "name": "Kurta",
+      "label": "Kurta",
+      "isCustom": true,
+      "productCount": 3
+    }
+  ]
+}
+```
+
+```jsx
+// Type chips — presets + custom Other names
+{types.map((t) => (
+  <button
+    key={t.value}
+    onClick={() => loadProducts({ productType: t.value })}
+  >
+    {t.label} ({t.productCount})
+  </button>
+))}
+
+// Filter — use exact value from chip (Tshirt or Kurta)
+fetch(`${POS}/api/public/products?shopId=${SHOP}&productType=${encodeURIComponent(selectedType)}`)
+```
+
+Har product:
+- `productType`: `"Tshirt"` ya custom `"Kurta"`
+- `productTypeLabel`: display label (same for custom)
+- `isCustom` on type list: `true` jab Other se likha ho
+
+**Important:** filter query mein hamesha `productTypes[].value` use karo (`label` nahi).
 
 ---
 

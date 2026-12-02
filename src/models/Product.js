@@ -26,6 +26,8 @@ const ProductSchema = new mongoose.Schema(
     articleNo: { type: String, trim: true },
     productName: { type: String, required: true, trim: true },
     description: { type: String, trim: true },
+    /** Tshirt | Shirt | Pants | Trouser | … — website filter chips */
+    productType: { type: String, trim: true, default: null },
     hasColor: { type: Boolean, default: false },
     hasSize: { type: Boolean, default: false },
     defaultPurchasePrice: { type: Number, required: true },
@@ -64,6 +66,7 @@ const ProductSchema = new mongoose.Schema(
 ProductSchema.index({ shopId: 1, articleNo: 1 });
 ProductSchema.index({ shopId: 1, isActive: 1, createdAt: -1 });
 ProductSchema.index({ shopId: 1, showOnWebsite: 1, isActive: 1 });
+ProductSchema.index({ shopId: 1, showOnWebsite: 1, productType: 1 });
 ProductSchema.index({ productName: "text", articleNo: "text" });
 ProductSchema.index({ brandId: 1 });
 ProductSchema.index({ categoryId: 1 });

@@ -6,6 +6,11 @@ import Category from "@/models/Category";
 // Required so populate("brandId") works on Vercel cold starts
 import "@/models/Brand";
 import { isShopAccessActive } from "@/lib/permissions";
+import {
+  getSizeChoicesForProductType,
+  getProductTypeLabel,
+  PRESET_PRODUCT_TYPES,
+} from "@/lib/product-types";
 
 function toId(value) {
   if (!value) return null;
@@ -13,15 +18,14 @@ function toId(value) {
   return String(value);
 }
 
-const WEBSITE_SIZE_CHOICES = ["S", "M", "L", "XL", "XXL"];
-
 /**
  * Sizes come from admin clicks (product.websiteSizes), NOT stock qty.
- * Website must not show piece counts.
+ * Chart depends on productType (S–XXL vs waist 28–44).
  */
-function buildSizeOptions(websiteSizes = []) {
+function buildSizeOptions(websiteSizes = [], productType = "Tshirt") {
+  const choices = getSizeChoicesForProductType(productType);
   const selected = new Set((websiteSizes || []).map(String));
-  return WEBSITE_SIZE_CHOICES.map((size) => {
+  return choices.map((size) => {
     const available = selected.has(size);
     return {
       size,
@@ -76,10 +80,11 @@ export function mapPublicProduct(product, variants = []) {
       ? Number(product.onlineSalePrice)
       : Number(product.defaultSalePrice || 0);
 
+  const productType = product.productType || null;
   const websiteSizes = Array.isArray(product.websiteSizes)
     ? product.websiteSizes.map(String)
     : [];
-  const sizeOptions = buildSizeOptions(websiteSizes);
+  const sizeOptions = buildSizeOptions(websiteSizes, productType || "Tshirt");
   const availableSizeSet = new Set(
     sizeOptions.filter((o) => o.available).map((o) => o.size),
   );
@@ -130,6 +135,8 @@ export function mapPublicProduct(product, variants = []) {
     name: product.productName,
     articleNo: product.articleNo || null,
     description: product.description || null,
+    productType,
+    productTypeLabel: getProductTypeLabel(productType),
     images: Array.isArray(product.images) ? product.images.slice(0, 4) : [],
     /** Main / thumbnail — first gallery URL (website Multikart imageUrl) */
     imageUrl:
@@ -191,7 +198,10 @@ export async function resolvePublicShop(shopId) {
   };
 }
 
-export async function listPublicProducts(shopId, { categoryId, q, limit } = {}) {
+export async function listPublicProducts(
+  shopId,
+  { categoryId, productType, q, limit } = {},
+) {
   const query = {
     shopId,
     isActive: true,
@@ -199,6 +209,9 @@ export async function listPublicProducts(shopId, { categoryId, q, limit } = {}) 
   };
   if (categoryId && mongoose.Types.ObjectId.isValid(String(categoryId))) {
     query.categoryId = categoryId;
+  }
+  if (productType && String(productType).trim()) {
+    query.productType = String(productType).trim();
   }
   if (q && String(q).trim()) {
     const term = String(q).trim();
@@ -299,4 +312,38 @@ export async function listPublicCategories(shopId) {
     name: c.name,
     productCount: counts[String(c._id)] || 0,
   }));
+}
+
+/** Website chips: presets + custom Other names, with counts */
+export async function listPublicProductTypes(shopId) {
+  const rows = await Product.aggregate([
+    {
+      $match: {
+        shopId: new mongoose.Types.ObjectId(String(shopId)),
+        isActive: true,
+        showOnWebsite: true,
+        productType: { $nin: [null, "", "Other"] },
+      },
+    },
+    { $group: { _id: "$productType", productCount: { $sum: 1 } } },
+    { $sort: { productCount: -1, _id: 1 } },
+  ]);
+
+  const presetMap = Object.fromEntries(
+    PRESET_PRODUCT_TYPES.map((t) => [t.value, t]),
+  );
+
+  return rows.map((r) => {
+    const value = String(r._id);
+    const preset = presetMap[value];
+    return {
+      id: value,
+      value,
+      name: preset?.label || value,
+      label: preset?.label || value,
+      sizeChart: preset?.sizeChart || "alpha",
+      isCustom: !preset,
+      productCount: r.productCount || 0,
+    };
+  });
 }

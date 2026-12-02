@@ -1,17 +1,18 @@
 import { Label } from "@/components/ui/label";
-
-const WEBSITE_SIZE_CHOICES = ["S", "M", "L", "XL", "XXL"];
+import { getSizeChoicesForProductType } from "@/lib/product-types";
 
 /**
  * Admin clicks which sizes are available on the website.
- * No stock/piece counts — selected = available online.
+ * Size list is dynamic by product type (S–XXL vs 28–44 for pants).
  */
 export function WebsiteSizesField({
   value = [],
   onChange,
   t,
   disabled = false,
+  productType = "Tshirt",
 }) {
+  const choices = getSizeChoicesForProductType(productType);
   const selected = new Set((value || []).map(String));
 
   function toggle(size) {
@@ -19,17 +20,20 @@ export function WebsiteSizesField({
     const next = new Set(selected);
     if (next.has(size)) next.delete(size);
     else next.add(size);
-    onChange(
-      WEBSITE_SIZE_CHOICES.filter((s) => next.has(s)),
-    );
+    onChange(choices.filter((s) => next.has(s)));
   }
 
   return (
     <div className="space-y-2">
       <Label>{t("websiteSizes")}</Label>
-      <p className="text-xs text-muted-foreground">{t("websiteSizesHint")}</p>
+      <p className="text-xs text-muted-foreground">
+        {t("websiteSizesHint")}{" "}
+        {productType
+          ? t("websiteSizesForType", { type: productType })
+          : null}
+      </p>
       <div className="flex flex-wrap gap-2">
-        {WEBSITE_SIZE_CHOICES.map((size) => {
+        {choices.map((size) => {
           const on = selected.has(size);
           return (
             <button
@@ -55,5 +59,3 @@ export function WebsiteSizesField({
     </div>
   );
 }
-
-export { WEBSITE_SIZE_CHOICES };

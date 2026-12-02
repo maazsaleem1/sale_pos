@@ -70,6 +70,7 @@ export async function createProduct(shopId, userId, data) {
     defaultSalePrice: data.defaultSalePrice,
     isActive: data.isActive !== false,
     showOnWebsite: !!data.showOnWebsite,
+    productType: data.productType || null,
     onlineSalePrice:
       data.onlineSalePrice != null && data.onlineSalePrice !== ""
         ? Number(data.onlineSalePrice)
@@ -275,6 +276,9 @@ export async function updateProduct(shopId, userId, data) {
   if (data.hasSize !== undefined) product.hasSize = !!data.hasSize;
   if (data.showOnWebsite !== undefined) {
     product.showOnWebsite = !!data.showOnWebsite;
+  }
+  if (data.productType !== undefined) {
+    product.productType = data.productType || null;
   }
   if (data.onlineSalePrice !== undefined) {
     product.onlineSalePrice =

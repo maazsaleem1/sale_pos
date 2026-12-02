@@ -18,6 +18,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { ProductImagesField } from "@/components/products/ProductImagesField";
 import { WebsiteSizesField } from "@/components/products/WebsiteSizesField";
 import { WebsiteColorsField } from "@/components/products/WebsiteColorsField";
+import { ProductTypeField } from "@/components/products/ProductTypeField";
+import { productTypeSelectValue } from "@/lib/product-types";
 import {
   Select,
   SelectContent,
@@ -56,6 +58,7 @@ export default function CreateProductPage({ shopAccessOk }) {
     simpleStock: "",
     amountPaidNow: "",
     showOnWebsite: false,
+    productType: "Tshirt",
     onlineSalePrice: "",
     websiteSizes: [],
     websiteColors: [],
@@ -169,6 +172,13 @@ export default function CreateProductPage({ shopAccessOk }) {
     if (form.defaultSalePrice === "" || !Number.isFinite(sale) || sale <= 0) {
       return toast.error(t("salePriceRequired"));
     }
+    if (
+      !form.productType ||
+      (productTypeSelectValue(form.productType) === "Other" &&
+        !String(form.productType || "").trim())
+    ) {
+      return toast.error(t("productTypeCustomRequired"));
+    }
     if (hasColor && !colorList.length) {
       return toast.error("Add at least one color");
     }
@@ -221,6 +231,7 @@ export default function CreateProductPage({ shopAccessOk }) {
         defaultPurchasePrice: purchase,
         defaultSalePrice: sale,
         showOnWebsite: !!form.showOnWebsite,
+        productType: form.productType || null,
         onlineSalePrice:
           form.onlineSalePrice !== "" && form.onlineSalePrice != null
             ? Number(form.onlineSalePrice)
@@ -297,6 +308,12 @@ export default function CreateProductPage({ shopAccessOk }) {
                 placeholder={t("productDescriptionHint")}
               />
             </div>
+            <ProductTypeField
+              required
+              productType={form.productType}
+              t={t}
+              onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
+            />
             <div className="space-y-2">
               <Label>Article no</Label>
               <Input
@@ -483,6 +500,7 @@ export default function CreateProductPage({ shopAccessOk }) {
                 onChange={(websiteSizes) =>
                   setForm((f) => ({ ...f, websiteSizes }))
                 }
+                productType={form.productType || "Tshirt"}
                 t={t}
               />
               <WebsiteColorsField
