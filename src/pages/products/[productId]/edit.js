@@ -30,6 +30,7 @@ import {
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { AmountInWords } from "@/components/ui/AmountInWords";
 import { Switch } from "@/components/ui/switch";
+import { ProductImagesField } from "@/components/products/ProductImagesField";
 import { VariantQr } from "@/components/products/VariantQr";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
@@ -63,26 +64,11 @@ export default function EditProductPage({ shopAccessOk }) {
     onlineSalePrice: "",
   });
   const [images, setImages] = useState([]);
-  const [imageUrl, setImageUrl] = useState("");
   const [variants, setVariants] = useState([]);
   const [removedIds, setRemovedIds] = useState([]);
   const [newColor, setNewColor] = useState("");
   const [newSize, setNewSize] = useState("");
   const [addStock, setAddStock] = useState("0");
-
-  function addImageUrl() {
-    const url = imageUrl.trim();
-    if (!url) return;
-    if (images.includes(url)) {
-      return toast.error(t("imageAlreadyAdded"));
-    }
-    setImages((list) => [...list, url]);
-    setImageUrl("");
-  }
-
-  function removeImage(url) {
-    setImages((list) => list.filter((u) => u !== url));
-  }
 
   useEffect(() => {
     if (!shopAccessOk || !productId) return;
@@ -350,7 +336,7 @@ export default function EditProductPage({ shopAccessOk }) {
                   <SelectValue>
                     {form.brandId
                       ? brands.find((b) => String(b._id) === form.brandId)
-                          ?.name || t("brand")
+                        ?.name || t("brand")
                       : t("noBrand")}
                   </SelectValue>
                 </SelectTrigger>
@@ -379,8 +365,8 @@ export default function EditProductPage({ shopAccessOk }) {
                   <SelectValue>
                     {form.categoryId
                       ? categories.find(
-                          (c) => String(c._id) === form.categoryId,
-                        )?.name || t("category")
+                        (c) => String(c._id) === form.categoryId,
+                      )?.name || t("category")
                       : t("noCategory")}
                   </SelectValue>
                 </SelectTrigger>
@@ -409,7 +395,7 @@ export default function EditProductPage({ shopAccessOk }) {
                   <SelectValue>
                     {form.supplierId
                       ? suppliers.find((s) => String(s._id) === form.supplierId)
-                          ?.name || t("supplier")
+                        ?.name || t("supplier")
                       : t("noSupplier")}
                   </SelectValue>
                 </SelectTrigger>
@@ -486,55 +472,7 @@ export default function EditProductPage({ shopAccessOk }) {
               <AmountInWords value={form.onlineSalePrice} />
             </div>
           </div>
-          <div className="space-y-2">
-            <Label>{t("productImages")}</Label>
-            <div className="flex flex-wrap gap-2">
-              <Input
-                className="min-w-[220px] flex-1"
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="https://..."
-              />
-              <Button type="button" variant="outline" onClick={addImageUrl}>
-                {t("addImage")}
-              </Button>
-            </div>
-            {images.length ? (
-              <ul className="space-y-2">
-                {images.map((url) => (
-                  <li
-                    key={url}
-                    className="flex items-start gap-3 rounded-lg border border-border p-2"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={url}
-                      alt=""
-                      className="h-14 w-14 rounded object-cover"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs text-muted-foreground">
-                        {url}
-                      </p>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="mt-1 h-7 px-2 text-rose-600"
-                        onClick={() => removeImage(url)}
-                      >
-                        {t("remove")}
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                {t("noImagesYet")}
-              </p>
-            )}
-          </div>
+          <ProductImagesField images={images} onChange={setImages} t={t} />
         </PageCard>
 
         <PageCard className="p-4 md:p-6">

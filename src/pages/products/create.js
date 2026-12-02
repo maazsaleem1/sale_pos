@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { AmountInWords } from "@/components/ui/AmountInWords";
+import { ProductImagesField } from "@/components/products/ProductImagesField";
 import {
   Select,
   SelectContent,
@@ -54,23 +55,8 @@ export default function CreateProductPage({ shopAccessOk }) {
     showOnWebsite: false,
     onlineSalePrice: "",
   });
-  const [imageUrl, setImageUrl] = useState("");
   const [images, setImages] = useState([]);
   const [loading, setLoading] = useState(false);
-
-  function addImageUrl() {
-    const url = imageUrl.trim();
-    if (!url) return;
-    if (images.includes(url)) {
-      return toast.error(t("imageAlreadyAdded"));
-    }
-    setImages((list) => [...list, url]);
-    setImageUrl("");
-  }
-
-  function removeImage(url) {
-    setImages((list) => list.filter((u) => u !== url));
-  }
 
   useEffect(() => {
     if (!shopAccessOk) return;
@@ -488,55 +474,7 @@ export default function CreateProductPage({ shopAccessOk }) {
               <AmountInWords value={form.onlineSalePrice} />
             </div>
           </div>
-          <div className="space-y-2">
-            <Label>{t("productImages")}</Label>
-            <div className="flex flex-wrap gap-2">
-              <Input
-                className="min-w-[220px] flex-1"
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="https://..."
-              />
-              <Button type="button" variant="outline" onClick={addImageUrl}>
-                {t("addImage")}
-              </Button>
-            </div>
-            {images.length ? (
-              <ul className="space-y-2">
-                {images.map((url) => (
-                  <li
-                    key={url}
-                    className="flex items-start gap-3 rounded-lg border border-border p-2"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={url}
-                      alt=""
-                      className="h-14 w-14 rounded object-cover"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs text-muted-foreground">
-                        {url}
-                      </p>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="mt-1 h-7 px-2 text-rose-600"
-                        onClick={() => removeImage(url)}
-                      >
-                        {t("remove")}
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                {t("noImagesYet")}
-              </p>
-            )}
-          </div>
+          <ProductImagesField images={images} onChange={setImages} t={t} />
         </PageCard>
 
         {!showStockMatrix ? (

@@ -43,6 +43,10 @@ export function mapPublicProduct(product, variants = []) {
     articleNo: product.articleNo || null,
     description: product.description || null,
     images: Array.isArray(product.images) ? product.images : [],
+    /** Main / thumbnail — first gallery URL (website Multikart imageUrl) */
+    imageUrl: Array.isArray(product.images) && product.images[0]
+      ? product.images[0]
+      : null,
     price: onlinePrice,
     posSalePrice: Number(product.defaultSalePrice || 0),
     onlineSalePrice:
