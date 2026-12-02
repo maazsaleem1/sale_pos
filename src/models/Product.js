@@ -37,6 +37,26 @@ const ProductSchema = new mongoose.Schema(
     onlineSalePrice: { type: Number, default: null },
     /** Public image URLs (Cloudinary, Firebase, CDN, etc.) */
     images: { type: [String], default: [] },
+    /**
+     * Sizes shop owner marks available on the website (click in admin).
+     * Not derived from stock counts — website must not show piece qty.
+     */
+    websiteSizes: { type: [String], default: [] },
+    /**
+     * Colours for website: click swatch → show that colour's image.
+     * [{ name, hex, imageUrl }]
+     */
+    websiteColors: {
+      type: [
+        {
+          name: { type: String, required: true, trim: true },
+          hex: { type: String, default: "#cccccc" },
+          imageUrl: { type: String, required: true, trim: true },
+          _id: false,
+        },
+      ],
+      default: [],
+    },
   },
   { timestamps: true },
 );

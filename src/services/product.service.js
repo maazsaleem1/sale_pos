@@ -23,6 +23,23 @@ async function uniqueBarcode(shopId) {
   return generateBarcode("POS");
 }
 
+function normalizeWebsiteColors(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const row of list) {
+    const name = String(row?.name || "").trim();
+    const imageUrl = String(row?.imageUrl || "").trim();
+    if (!name || !imageUrl) continue;
+    out.push({
+      name,
+      hex: String(row?.hex || "#cccccc").trim() || "#cccccc",
+      imageUrl,
+    });
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
 /** Assign barcode if missing (for older products). */
 export async function ensureVariantBarcode(shopId, variant) {
   if (variant?.barcode) return variant;
@@ -58,8 +75,15 @@ export async function createProduct(shopId, userId, data) {
         ? Number(data.onlineSalePrice)
         : null,
     images: Array.isArray(data.images)
-      ? data.images.map((u) => String(u).trim()).filter(Boolean)
+      ? data.images
+          .map((u) => String(u).trim())
+          .filter(Boolean)
+          .slice(0, 4)
       : [],
+    websiteSizes: Array.isArray(data.websiteSizes)
+      ? data.websiteSizes.map(String).filter(Boolean)
+      : [],
+    websiteColors: normalizeWebsiteColors(data.websiteColors),
   });
 
   try {
@@ -260,8 +284,19 @@ export async function updateProduct(shopId, userId, data) {
   }
   if (data.images !== undefined) {
     product.images = Array.isArray(data.images)
-      ? data.images.map((u) => String(u).trim()).filter(Boolean)
+      ? data.images
+          .map((u) => String(u).trim())
+          .filter(Boolean)
+          .slice(0, 4)
       : [];
+  }
+  if (data.websiteSizes !== undefined) {
+    product.websiteSizes = Array.isArray(data.websiteSizes)
+      ? data.websiteSizes.map(String).filter(Boolean)
+      : [];
+  }
+  if (data.websiteColors !== undefined) {
+    product.websiteColors = normalizeWebsiteColors(data.websiteColors);
   }
 
   if (data.removeVariantIds?.length) {

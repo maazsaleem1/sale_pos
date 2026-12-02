@@ -59,6 +59,7 @@ Open [http://localhost:3000/login](http://localhost:3000/login).
 Public catalog API for the clothing website (replace Firebase products):
 
 - Guide for website repo: [`WEBSITE_INTEGRATION.md`](./WEBSITE_INTEGRATION.md)
+- Product UI (sizes cross / Sale price before–after / description): [`WEBSITE_PRODUCT_DISPLAY.md`](./WEBSITE_PRODUCT_DISPLAY.md)
 - Endpoints: `/api/public/products`, `/api/public/categories` (query `shopId`)
 
 ## Notes

@@ -14,7 +14,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { AmountInWords } from "@/components/ui/AmountInWords";
+import { Textarea } from "@/components/ui/textarea";
 import { ProductImagesField } from "@/components/products/ProductImagesField";
+import { WebsiteSizesField } from "@/components/products/WebsiteSizesField";
+import { WebsiteColorsField } from "@/components/products/WebsiteColorsField";
 import {
   Select,
   SelectContent,
@@ -54,6 +57,8 @@ export default function CreateProductPage({ shopAccessOk }) {
     amountPaidNow: "",
     showOnWebsite: false,
     onlineSalePrice: "",
+    websiteSizes: [],
+    websiteColors: [],
   });
   const [images, setImages] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -221,6 +226,8 @@ export default function CreateProductPage({ shopAccessOk }) {
             ? Number(form.onlineSalePrice)
             : null,
         images,
+        websiteSizes: form.showOnWebsite ? form.websiteSizes || [] : [],
+        websiteColors: form.showOnWebsite ? form.websiteColors || [] : [],
         amountPaidNow: form.supplierId && openingStock > 0 ? amountPaidNow : 0,
         variants,
       }),
@@ -277,6 +284,17 @@ export default function CreateProductPage({ shopAccessOk }) {
                   setForm((f) => ({ ...f, productName: e.target.value }))
                 }
                 placeholder="e.g. Button Line T-Shirt"
+              />
+            </div>
+            <div className="space-y-2 sm:col-span-2 lg:col-span-3">
+              <Label>{t("productDescription")}</Label>
+              <Textarea
+                rows={3}
+                value={form.description}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, description: e.target.value }))
+                }
+                placeholder={t("productDescriptionHint")}
               />
             </div>
             <div className="space-y-2">
@@ -458,6 +476,24 @@ export default function CreateProductPage({ shopAccessOk }) {
             />
             {t("showOnWebsite")}
           </label>
+          {form.showOnWebsite ? (
+            <>
+              <WebsiteSizesField
+                value={form.websiteSizes}
+                onChange={(websiteSizes) =>
+                  setForm((f) => ({ ...f, websiteSizes }))
+                }
+                t={t}
+              />
+              <WebsiteColorsField
+                value={form.websiteColors}
+                onChange={(websiteColors) =>
+                  setForm((f) => ({ ...f, websiteColors }))
+                }
+                t={t}
+              />
+            </>
+          ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label>{t("onlineSalePrice")}</Label>

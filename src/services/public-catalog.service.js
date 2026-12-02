@@ -13,46 +13,130 @@ function toId(value) {
   return String(value);
 }
 
+const WEBSITE_SIZE_CHOICES = ["S", "M", "L", "XL", "XXL"];
+
+/**
+ * Sizes come from admin clicks (product.websiteSizes), NOT stock qty.
+ * Website must not show piece counts.
+ */
+function buildSizeOptions(websiteSizes = []) {
+  const selected = new Set((websiteSizes || []).map(String));
+  return WEBSITE_SIZE_CHOICES.map((size) => {
+    const available = selected.has(size);
+    return {
+      size,
+      available,
+      disabled: !available,
+    };
+  });
+}
+
+function buildSalePrices(product, sellingPrice) {
+  const listed = Number(product.defaultSalePrice || 0);
+  const online =
+    product.onlineSalePrice != null && product.onlineSalePrice !== ""
+      ? Number(product.onlineSalePrice)
+      : null;
+
+  // Sale UI: before = higher listed, after = website selling price
+  let priceBefore = null;
+  let priceAfter = sellingPrice;
+  let onSale = false;
+
+  if (online != null && listed > online) {
+    priceBefore = listed;
+    priceAfter = online;
+    onSale = true;
+  } else if (online != null && online > listed && listed > 0) {
+    // Online higher than POS list — still show both, sale badge off
+    priceBefore = listed;
+    priceAfter = online;
+    onSale = false;
+  } else {
+    priceBefore = null;
+    priceAfter = sellingPrice;
+    onSale = false;
+  }
+
+  return {
+    price: priceAfter,
+    priceBefore,
+    priceAfter,
+    onSale,
+    saleLabel: onSale ? "Sale" : null,
+    posSalePrice: listed,
+    onlineSalePrice: online,
+  };
+}
+
 export function mapPublicProduct(product, variants = []) {
   const activeVariants = variants.filter((v) => v.isActive !== false);
-  const stockTotal = activeVariants.reduce(
-    (sum, v) => sum + (v.stockQuantity || 0),
-    0,
-  );
-  const onlinePrice =
+  const sellingPrice =
     product.onlineSalePrice != null && product.onlineSalePrice !== ""
       ? Number(product.onlineSalePrice)
       : Number(product.defaultSalePrice || 0);
 
-  const colors = [
-    ...new Set(
-      activeVariants
-        .map((v) => v.color)
-        .filter((c) => c != null && String(c).trim()),
-    ),
-  ];
-  const sizes = [
-    ...new Set(
-      activeVariants
-        .map((v) => v.size)
-        .filter((s) => s != null && String(s).trim()),
-    ),
-  ];
+  const websiteSizes = Array.isArray(product.websiteSizes)
+    ? product.websiteSizes.map(String)
+    : [];
+  const sizeOptions = buildSizeOptions(websiteSizes);
+  const availableSizeSet = new Set(
+    sizeOptions.filter((o) => o.available).map((o) => o.size),
+  );
+  const sale = buildSalePrices(product, sellingPrice);
+
+  const websiteColors = Array.isArray(product.websiteColors)
+    ? product.websiteColors
+        .filter((c) => c?.name && c?.imageUrl)
+        .slice(0, 8)
+        .map((c) => ({
+          name: String(c.name),
+          hex: c.hex || "#cccccc",
+          imageUrl: String(c.imageUrl),
+          available: true,
+          disabled: false,
+        }))
+    : [];
+  /** Swatches for Multikart-style COLOR row — click → swap main image */
+  const colorOptions = websiteColors;
+
+  const colors = websiteColors.length
+    ? websiteColors.map((c) => c.name)
+    : [
+        ...new Set(
+          activeVariants
+            .map((v) => v.color)
+            .filter((c) => c != null && String(c).trim()),
+        ),
+      ];
+
+  // Only expose variants whose size is marked available on website (or size-less)
+  const publicVariants = activeVariants
+    .filter((v) => {
+      if (v.size == null || String(v.size).trim() === "") return true;
+      return availableSizeSet.has(String(v.size));
+    })
+    .map((v) => ({
+      id: String(v._id),
+      color: v.color || null,
+      size: v.size || null,
+      available: true,
+      disabled: false,
+      price: Number(v.defaultSalePrice || sellingPrice),
+    }));
 
   return {
     id: String(product._id),
     name: product.productName,
     articleNo: product.articleNo || null,
     description: product.description || null,
-    images: Array.isArray(product.images) ? product.images : [],
+    images: Array.isArray(product.images) ? product.images.slice(0, 4) : [],
     /** Main / thumbnail — first gallery URL (website Multikart imageUrl) */
-    imageUrl: Array.isArray(product.images) && product.images[0]
-      ? product.images[0]
-      : null,
-    price: onlinePrice,
-    posSalePrice: Number(product.defaultSalePrice || 0),
-    onlineSalePrice:
-      product.onlineSalePrice != null ? Number(product.onlineSalePrice) : null,
+    imageUrl:
+      Array.isArray(product.images) && product.images[0]
+        ? product.images[0]
+        : null,
+    ...sale,
     category: product.categoryId
       ? {
           id: toId(product.categoryId),
@@ -65,20 +149,22 @@ export function mapPublicProduct(product, variants = []) {
           name: product.brandId?.name || null,
         }
       : null,
-    hasColor: !!product.hasColor,
-    hasSize: !!product.hasSize,
+    hasColor: websiteColors.length > 0 || !!product.hasColor,
+    hasSize: websiteSizes.length > 0 || !!product.hasSize,
     colors,
-    sizes,
-    stockTotal,
-    inStock: stockTotal > 0,
-    variants: activeVariants.map((v) => ({
-      id: String(v._id),
-      color: v.color || null,
-      size: v.size || null,
-      stock: Number(v.stockQuantity || 0),
-      price: Number(v.defaultSalePrice || onlinePrice),
-      barcode: v.barcode || null,
-    })),
+    websiteColors,
+    /** COLOR swatches: click → set product image to color.imageUrl */
+    colorOptions,
+    /** Admin-selected sizes only (no piece counts) */
+    sizes: websiteSizes,
+    websiteSizes,
+    /** PDP: available = clickable; disabled = cross / off — NO stock numbers */
+    sizeOptions,
+    /** true if at least one website size selected (or size-less product) */
+    inStock:
+      websiteSizes.length > 0 ||
+      (!product.hasSize && activeVariants.length > 0),
+    variants: publicVariants,
     updatedAt: product.updatedAt || null,
   };
 }

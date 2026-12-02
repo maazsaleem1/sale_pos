@@ -75,27 +75,39 @@ GET /api/public/products?shopId={SHOP_ID}&limit=50
       "id": "65f...",
       "name": "Cotton Shirt",
       "articleNo": "CS-01",
-      "description": "...",
+      "description": "Soft cotton. Regular fit.",
       "images": ["https://.../img1.jpg"],
+      "imageUrl": "https://.../img1.jpg",
       "price": 2500,
-      "posSalePrice": 2200,
+      "priceBefore": 3000,
+      "priceAfter": 2500,
+      "onSale": true,
+      "saleLabel": "Sale",
+      "posSalePrice": 3000,
       "onlineSalePrice": 2500,
       "category": { "id": "...", "name": "Shirts" },
       "brand": { "id": "...", "name": "Nike" },
       "hasColor": true,
       "hasSize": true,
       "colors": ["Blue", "White"],
-      "sizes": ["M", "L", "XL"],
-      "stockTotal": 12,
+      "websiteSizes": ["M", "L"],
+      "sizes": ["M", "L"],
+      "sizeOptions": [
+        { "size": "S", "available": false, "disabled": true },
+        { "size": "M", "available": true, "disabled": false },
+        { "size": "L", "available": true, "disabled": false },
+        { "size": "XL", "available": false, "disabled": true },
+        { "size": "XXL", "available": false, "disabled": true }
+      ],
       "inStock": true,
       "variants": [
         {
           "id": "65f...",
           "color": "Blue",
           "size": "M",
-          "stock": 4,
-          "price": 2500,
-          "barcode": "..."
+          "available": true,
+          "disabled": false,
+          "price": 2500
         }
       ],
       "updatedAt": "2026-05-01T10:00:00.000Z"
@@ -106,8 +118,14 @@ GET /api/public/products?shopId={SHOP_ID}&limit=50
 
 **Rules:**
 - Sirf `showOnWebsite: true` + active products aate hain.
-- `price` = online price agar set hai, warna POS listed sale price.
-- `inStock` / `variants[].stock` live POS stock se aate hain.
+- `price` / `priceAfter` = online price agar set hai, warna POS listed sale price.
+- `onSale` + `priceBefore` jab online price listed se **kam** ho → website pe **Sale** + strike before price.
+- `sizeOptions` admin clicks se aata hai (`websiteSizes`) — **piece/stock count website pe mat dikhao**.
+- `disabled: true` → cross / off; `available: true` → selectable.
+- `colorOptions` / `websiteColors`: har colour `name` + `hex` + `imageUrl` — website pe COLOR swatch click → us colour ki image.
+- `description` website PDP pe dikhao.
+
+**Full UI guide for Multikart:** [`WEBSITE_PRODUCT_DISPLAY.md`](./WEBSITE_PRODUCT_DISPLAY.md)
 
 ### 3.2 Single product
 

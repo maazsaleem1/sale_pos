@@ -95,6 +95,9 @@ export const translations = {
     saveProduct: "Save product",
     cancel: "Cancel",
     productName: "Product name",
+    productDescription: "Description (website)",
+    productDescriptionHint:
+      "Shown on the website product page. Short fabric / fit details work best.",
     articleNo: "Article no",
     noBrand: "No brand",
     noCategory: "No category",
@@ -107,6 +110,26 @@ export const translations = {
     websiteListingHint:
       "Control what appears on your online store. Only products marked Show on website are returned by the public API.",
     showOnWebsite: "Show on website",
+    websiteSizes: "Website available sizes",
+    websiteSizesHint:
+      "Click sizes that customers can choose on the website (S–XXL). Clicked = available. Not clicked = crossed / off. Piece quantity is never shown online.",
+    websiteSizesNone:
+      "No size selected — click at least one size if this product has sizes online.",
+    websiteSizeOn: "Available on website",
+    websiteSizeOff: "Not available on website",
+    websiteColors: "Website colours",
+    websiteColorsHint:
+      "Add each colour with its product photo. On the website, clicking that colour swatch shows this image (e.g. White → white shirt photo).",
+    websiteColorsNone: "No website colours yet — add name + image for each colour.",
+    websiteColorName: "Colour name",
+    websiteColorSwatch: "Swatch",
+    websiteColorImage: "Colour photo",
+    websiteColorAdd: "Add colour",
+    websiteColorAdded: "Colour added",
+    websiteColorNameRequired: "Enter colour name",
+    websiteColorImageRequired: "Upload a photo for this colour",
+    websiteColorAlreadyAdded: "This colour is already added",
+    websiteColorsMax: "Maximum {max} colours",
     onlineSalePrice: "Online sale price",
     onlineSalePriceHint: "Leave empty to use listed sale price",
     productImages: "Product images",
@@ -584,6 +607,9 @@ export const translations = {
     saveProduct: "پروڈکٹ محفوظ کریں",
     cancel: "منسوخ",
     productName: "پروڈکٹ کا نام",
+    productDescription: "تفصیل (ویب سائٹ)",
+    productDescriptionHint:
+      "ویب سائٹ پروڈکٹ پیج پر دکھے گی۔ کپڑا / فٹ کی مختصر تفصیل بہتر ہے۔",
     articleNo: "آرٹیکل نمبر",
     noBrand: "کوئی برانڈ نہیں",
     noCategory: "کوئی کیٹگری نہیں",
@@ -596,6 +622,26 @@ export const translations = {
     websiteListingHint:
       "آن لائن اسٹور پر کیا دکھے کنٹرول کریں۔ صرف Show on website والے پروڈکٹس پبلک API میں آتے ہیں۔",
     showOnWebsite: "ویب سائٹ پر دکھائیں",
+    websiteSizes: "ویب سائٹ پر دستیاب سائز",
+    websiteSizesHint:
+      "جو سائز ویب سائٹ پر چننے ہوں ان پر کلک کریں (S–XXL)۔ کلک = دستیاب۔ بغیر کلک = کراس / آف۔ پیسز کی تعداد آن لائن نہیں دکھے گی۔",
+    websiteSizesNone:
+      "کوئی سائز منتخب نہیں — اگر آن لائن سائز ہیں تو کم از کم ایک پر کلک کریں۔",
+    websiteSizeOn: "ویب سائٹ پر دستیاب",
+    websiteSizeOff: "ویب سائٹ پر دستیاب نہیں",
+    websiteColors: "ویب سائٹ رنگ",
+    websiteColorsHint:
+      "ہر رنگ کے ساتھ اس رنگ کی تصویر لگائیں۔ ویب سائٹ پر اس رنگ پر کلک سے وہی تصویر دکھے گی (جیسے White → سفید شرٹ).",
+    websiteColorsNone: "ابھی کوئی ویب رنگ نہیں — نام + تصویر شامل کریں۔",
+    websiteColorName: "رنگ کا نام",
+    websiteColorSwatch: "سواچ",
+    websiteColorImage: "رنگ کی تصویر",
+    websiteColorAdd: "رنگ شامل کریں",
+    websiteColorAdded: "رنگ شامل ہو گیا",
+    websiteColorNameRequired: "رنگ کا نام لکھیں",
+    websiteColorImageRequired: "اس رنگ کی تصویر اپلوڈ کریں",
+    websiteColorAlreadyAdded: "یہ رنگ پہلے سے شامل ہے",
+    websiteColorsMax: "زیادہ سے زیادہ {max} رنگ",
     onlineSalePrice: "آن لائن سیل قیمت",
     onlineSalePriceHint: "خالی چھوڑیں تو درج شدہ سیل قیمت استعمال ہوگی",
     productImages: "پروڈکٹ تصاویر",

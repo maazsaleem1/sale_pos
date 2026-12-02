@@ -30,7 +30,10 @@ import {
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { AmountInWords } from "@/components/ui/AmountInWords";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { ProductImagesField } from "@/components/products/ProductImagesField";
+import { WebsiteSizesField } from "@/components/products/WebsiteSizesField";
+import { WebsiteColorsField } from "@/components/products/WebsiteColorsField";
 import { VariantQr } from "@/components/products/VariantQr";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
@@ -62,6 +65,8 @@ export default function EditProductPage({ shopAccessOk }) {
     isActive: true,
     showOnWebsite: false,
     onlineSalePrice: "",
+    websiteSizes: [],
+    websiteColors: [],
   });
   const [images, setImages] = useState([]);
   const [variants, setVariants] = useState([]);
@@ -114,6 +119,16 @@ export default function EditProductPage({ shopAccessOk }) {
           p.product.onlineSalePrice != null
             ? String(p.product.onlineSalePrice)
             : "",
+        websiteSizes: Array.isArray(p.product.websiteSizes)
+          ? p.product.websiteSizes.map(String)
+          : [],
+        websiteColors: Array.isArray(p.product.websiteColors)
+          ? p.product.websiteColors.map((c) => ({
+              name: c.name,
+              hex: c.hex || "#cccccc",
+              imageUrl: c.imageUrl,
+            }))
+          : [],
       });
       setImages(
         Array.isArray(p.product.images)
@@ -268,6 +283,8 @@ export default function EditProductPage({ shopAccessOk }) {
             ? Number(form.onlineSalePrice)
             : null,
         images,
+        websiteSizes: form.showOnWebsite ? form.websiteSizes || [] : [],
+        websiteColors: form.showOnWebsite ? form.websiteColors || [] : [],
         hasColor,
         hasSize,
         removeVariantIds: removedIds,
@@ -319,6 +336,17 @@ export default function EditProductPage({ shopAccessOk }) {
                 onChange={(e) =>
                   setForm((f) => ({ ...f, articleNo: e.target.value }))
                 }
+              />
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <Label>{t("productDescription")}</Label>
+              <Textarea
+                rows={3}
+                value={form.description}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, description: e.target.value }))
+                }
+                placeholder={t("productDescriptionHint")}
               />
             </div>
             <div className="space-y-1">
@@ -457,6 +485,24 @@ export default function EditProductPage({ shopAccessOk }) {
             />
             {t("showOnWebsite")}
           </label>
+          {form.showOnWebsite ? (
+            <>
+              <WebsiteSizesField
+                value={form.websiteSizes}
+                onChange={(websiteSizes) =>
+                  setForm((f) => ({ ...f, websiteSizes }))
+                }
+                t={t}
+              />
+              <WebsiteColorsField
+                value={form.websiteColors}
+                onChange={(websiteColors) =>
+                  setForm((f) => ({ ...f, websiteColors }))
+                }
+                t={t}
+              />
+            </>
+          ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1">
               <Label>{t("onlineSalePrice")}</Label>

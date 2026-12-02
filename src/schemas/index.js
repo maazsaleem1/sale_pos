@@ -89,7 +89,26 @@ export const productSchema = z.object({
   isActive: z.boolean().optional().default(true),
   showOnWebsite: z.boolean().optional().default(false),
   onlineSalePrice: z.coerce.number().min(0).optional().nullable(),
-  images: z.array(z.string().trim().min(1)).optional().default([]),
+  images: z
+    .array(z.string().trim().min(1))
+    .max(4, "Maximum 4 images per product")
+    .optional()
+    .default([]),
+  websiteSizes: z
+    .array(z.enum(["S", "M", "L", "XL", "XXL"]))
+    .optional()
+    .default([]),
+  websiteColors: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1),
+        hex: z.string().trim().optional().default("#cccccc"),
+        imageUrl: z.string().trim().min(1),
+      }),
+    )
+    .max(8, "Maximum 8 website colours")
+    .optional()
+    .default([]),
   /** Cash paid to supplier for opening stock (rest = credit) */
   amountPaidNow: z.coerce.number().min(0).optional().nullable(),
   variants: z.array(variantInputSchema).min(1, "At least one variant required"),
@@ -142,7 +161,21 @@ export const updateProductSchema = z.object({
   isActive: z.boolean().optional(),
   showOnWebsite: z.boolean().optional(),
   onlineSalePrice: z.coerce.number().min(0).optional().nullable(),
-  images: z.array(z.string().trim().min(1)).optional(),
+  images: z
+    .array(z.string().trim().min(1))
+    .max(4, "Maximum 4 images per product")
+    .optional(),
+  websiteSizes: z.array(z.enum(["S", "M", "L", "XL", "XXL"])).optional(),
+  websiteColors: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1),
+        hex: z.string().trim().optional().default("#cccccc"),
+        imageUrl: z.string().trim().min(1),
+      }),
+    )
+    .max(8, "Maximum 8 website colours")
+    .optional(),
   hasColor: z.boolean().optional(),
   hasSize: z.boolean().optional(),
   removeVariantIds: z.array(z.string().min(1)).optional(),
