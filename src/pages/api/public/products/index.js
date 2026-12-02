@@ -15,28 +15,33 @@ export default async function handler(req, res) {
     return jsonError(res, 405, "Method not allowed");
   }
 
-  await connectDB();
-  const shopId = req.query.shopId;
-  const resolved = await resolvePublicShop(shopId);
-  if (resolved.error) {
-    return jsonError(res, resolved.error.status, resolved.error.message);
+  try {
+    await connectDB();
+    const shopId = req.query.shopId;
+    const resolved = await resolvePublicShop(shopId);
+    if (resolved.error) {
+      return jsonError(res, resolved.error.status, resolved.error.message);
+    }
+
+    if (req.query.id) {
+      const product = await getPublicProduct(shopId, req.query.id);
+      if (!product) return jsonError(res, 404, "Product not found");
+      return res.json({ shop: resolved.shop, product });
+    }
+
+    const products = await listPublicProducts(shopId, {
+      categoryId: req.query.categoryId,
+      q: req.query.q,
+      limit: req.query.limit,
+    });
+
+    return res.json({
+      shop: resolved.shop,
+      count: products.length,
+      products,
+    });
+  } catch (err) {
+    console.error("[public/products]", err);
+    return jsonError(res, 500, err.message || "Failed to load products");
   }
-
-  if (req.query.id) {
-    const product = await getPublicProduct(shopId, req.query.id);
-    if (!product) return jsonError(res, 404, "Product not found");
-    return res.json({ shop: resolved.shop, product });
-  }
-
-  const products = await listPublicProducts(shopId, {
-    categoryId: req.query.categoryId,
-    q: req.query.q,
-    limit: req.query.limit,
-  });
-
-  return res.json({
-    shop: resolved.shop,
-    count: products.length,
-    products,
-  });
 }

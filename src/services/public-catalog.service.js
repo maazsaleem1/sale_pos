@@ -3,6 +3,8 @@ import Shop from "@/models/Shop";
 import Product from "@/models/Product";
 import ProductVariant from "@/models/ProductVariant";
 import Category from "@/models/Category";
+// Required so populate("brandId") works on Vercel cold starts
+import "@/models/Brand";
 import { isShopAccessActive } from "@/lib/permissions";
 
 function toId(value) {
