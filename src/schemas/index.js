@@ -251,6 +251,66 @@ export const addSalePaymentSchema = z.object({
   note: z.string().optional().nullable(),
 });
 
+export const onlineOrderItemSchema = z.object({
+  productId: z.string().optional().nullable(),
+  productVariantId: z.string().optional().nullable(),
+  productName: z.string().optional().nullable(),
+  sku: z.string().optional().nullable(),
+  color: z.string().optional().nullable(),
+  size: z.string().optional().nullable(),
+  quantity: z.coerce.number().int().positive(),
+  unitPrice: z.coerce.number().min(0),
+  imageUrl: z.string().optional().nullable(),
+});
+
+export const createOnlineOrderSchema = z.object({
+  shopId: z.string().min(1),
+  customer: z.object({
+    name: z.string().min(1, "Customer name is required"),
+    email: z.string().email("Customer email is required"),
+    phone: z.string().optional().nullable(),
+  }),
+  shippingAddress: z.string().min(1, "Shipping address is required"),
+  paymentMethod: z.string().optional().default("COD"),
+  items: z.array(onlineOrderItemSchema).min(1),
+  subtotal: z.coerce.number().min(0).optional(),
+  shipping: z.coerce.number().min(0).optional(),
+  tax: z.coerce.number().min(0).optional().default(0),
+  totalAmount: z.coerce.number().min(0).optional(),
+  sendEmail: z.boolean().optional().default(true),
+});
+
+export const updateOnlineOrderStatusSchema = z.object({
+  id: z.string().min(1),
+  status: z.enum([
+    "Pending",
+    "Accepted",
+    "Shipped",
+    "Delivered",
+    "Cancelled",
+  ]),
+  trackingNumber: z.string().optional().nullable(),
+  notes: z.string().optional().nullable(),
+});
+
+export const createProductReviewSchema = z.object({
+  shopId: z.string().min(1),
+  productId: z.string().min(1),
+  productName: z.string().optional().nullable(),
+  customerName: z.string().min(1),
+  customerEmail: z
+    .union([z.string().email(), z.literal(""), z.null()])
+    .optional(),
+  rating: z.coerce.number().int().min(1).max(5),
+  reviewTitle: z.string().optional().nullable(),
+  reviewText: z.string().min(1, "Review text is required"),
+});
+
+export const updateProductReviewStatusSchema = z.object({
+  id: z.string().min(1),
+  status: z.enum(["pending", "approved", "rejected"]),
+});
+
 export const changePasswordSchema = z
   .object({
     newPassword: z.string().min(4, "Password must be at least 4 characters"),

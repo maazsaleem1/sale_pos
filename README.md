@@ -61,7 +61,8 @@ Public catalog API for the clothing website (replace Firebase products):
 - Guide for website repo: [`WEBSITE_INTEGRATION.md`](./WEBSITE_INTEGRATION.md)
 - Product UI (sizes / colours / Sale / description): [`WEBSITE_PRODUCT_DISPLAY.md`](./WEBSITE_PRODUCT_DISPLAY.md)
 - Product type filter chips (Tshirt / Pants / custom Other): [`WEBSITE_PRODUCT_TYPES.md`](./WEBSITE_PRODUCT_TYPES.md)
-- Endpoints: `/api/public/products`, `/api/public/categories`, `/api/public/product-types`
+- Online orders + reviews: [`WEBSITE_ORDERS_REVIEWS.md`](./WEBSITE_ORDERS_REVIEWS.md)
+- Endpoints: `/api/public/products`, `/api/public/categories`, `/api/public/product-types`, `/api/public/orders`, `/api/public/reviews`
 
 ## Notes
 

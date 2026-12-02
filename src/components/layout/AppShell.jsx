@@ -19,6 +19,8 @@ import {
   PlusCircle,
   LogOut,
   Truck,
+  PackageSearch,
+  Star,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -52,6 +54,8 @@ const shopLinkDefs = [
   { href: "/brands", labelKey: "brands", icon: Tags },
   { href: "/categories", labelKey: "categories", icon: FolderTree },
   { href: "/suppliers", labelKey: "suppliers", icon: Truck },
+  { href: "/online-orders", labelKey: "onlineOrders", icon: PackageSearch },
+  { href: "/reviews", labelKey: "reviews", icon: Star },
   { href: "/sales", labelKey: "sales", icon: Receipt },
   { href: "/expenses", labelKey: "expenses", icon: Wallet },
   { href: "/reports", labelKey: "reports", icon: BarChart3 },
@@ -87,6 +91,12 @@ function isActivePath(pathname, href) {
   }
   if (href === "/suppliers") {
     return pathname === "/suppliers" || pathname.startsWith("/suppliers/");
+  }
+  if (href === "/online-orders") {
+    return pathname === "/online-orders";
+  }
+  if (href === "/reviews") {
+    return pathname === "/reviews";
   }
   return false;
 }
