@@ -54,6 +54,13 @@ Open [http://localhost:3000/login](http://localhost:3000/login).
 | Admin | `/admin/dashboard`, `/admin/shops`, `/admin/payments`, `/admin/access-control` |
 | Shop | `/dashboard`, `/pos`, `/products`, `/inventory`, `/sales`, `/reports` |
 
+## Website (Dressify) integration
+
+Public catalog API for the clothing website (replace Firebase products):
+
+- Guide for website repo: [`WEBSITE_INTEGRATION.md`](./WEBSITE_INTEGRATION.md)
+- Endpoints: `/api/public/products`, `/api/public/categories` (query `shopId`)
+
 ## Notes
 
 - Stock lives on `productVariants`, not products.

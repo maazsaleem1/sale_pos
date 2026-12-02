@@ -51,8 +51,26 @@ export default function CreateProductPage({ shopAccessOk }) {
     defaultSalePrice: "",
     simpleStock: "",
     amountPaidNow: "",
+    showOnWebsite: false,
+    onlineSalePrice: "",
   });
+  const [imageUrl, setImageUrl] = useState("");
+  const [images, setImages] = useState([]);
   const [loading, setLoading] = useState(false);
+
+  function addImageUrl() {
+    const url = imageUrl.trim();
+    if (!url) return;
+    if (images.includes(url)) {
+      return toast.error(t("imageAlreadyAdded"));
+    }
+    setImages((list) => [...list, url]);
+    setImageUrl("");
+  }
+
+  function removeImage(url) {
+    setImages((list) => list.filter((u) => u !== url));
+  }
 
   useEffect(() => {
     if (!shopAccessOk) return;
@@ -211,6 +229,12 @@ export default function CreateProductPage({ shopAccessOk }) {
         hasSize,
         defaultPurchasePrice: purchase,
         defaultSalePrice: sale,
+        showOnWebsite: !!form.showOnWebsite,
+        onlineSalePrice:
+          form.onlineSalePrice !== "" && form.onlineSalePrice != null
+            ? Number(form.onlineSalePrice)
+            : null,
+        images,
         amountPaidNow: form.supplierId && openingStock > 0 ? amountPaidNow : 0,
         variants,
       }),
@@ -247,10 +271,10 @@ export default function CreateProductPage({ shopAccessOk }) {
   const previewSupplierDue =
     form.supplierId && previewStock > 0
       ? Math.max(
-          0,
-          previewPurchaseCost -
-            (Number.isFinite(paidNowNum) && paidNowNum > 0 ? paidNowNum : 0),
-        )
+        0,
+        previewPurchaseCost -
+        (Number.isFinite(paidNowNum) && paidNowNum > 0 ? paidNowNum : 0),
+      )
       : 0;
 
   return (
@@ -294,7 +318,7 @@ export default function CreateProductPage({ shopAccessOk }) {
                   <SelectValue placeholder="Optional">
                     {form.brandId
                       ? brands.find((b) => String(b._id) === form.brandId)
-                          ?.name || "Selected brand"
+                        ?.name || "Selected brand"
                       : "No brand"}
                   </SelectValue>
                 </SelectTrigger>
@@ -323,8 +347,8 @@ export default function CreateProductPage({ shopAccessOk }) {
                   <SelectValue placeholder="Optional">
                     {form.categoryId
                       ? categories.find(
-                          (c) => String(c._id) === form.categoryId,
-                        )?.name || "Selected category"
+                        (c) => String(c._id) === form.categoryId,
+                      )?.name || "Selected category"
                       : "No category"}
                   </SelectValue>
                 </SelectTrigger>
@@ -353,7 +377,7 @@ export default function CreateProductPage({ shopAccessOk }) {
                   <SelectValue placeholder="Optional">
                     {form.supplierId
                       ? suppliers.find((s) => String(s._id) === form.supplierId)
-                          ?.name || "Selected supplier"
+                        ?.name || "Selected supplier"
                       : "No supplier"}
                   </SelectValue>
                 </SelectTrigger>
@@ -430,6 +454,89 @@ export default function CreateProductPage({ shopAccessOk }) {
               stock in each size column (e.g. Blue → M=5, L=5).
             </p>
           ) : null}
+        </PageCard>
+
+        <PageCard className="space-y-4 p-5 md:p-6">
+          <div>
+            <h2 className="text-sm font-semibold">{t("websiteListing")}</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t("websiteListingHint")}
+            </p>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <Switch
+              checked={!!form.showOnWebsite}
+              onCheckedChange={(checked) =>
+                setForm((f) => ({ ...f, showOnWebsite: !!checked }))
+              }
+            />
+            {t("showOnWebsite")}
+          </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label>{t("onlineSalePrice")}</Label>
+              <Input
+                type="number"
+                min={0}
+                step="1"
+                value={form.onlineSalePrice}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, onlineSalePrice: e.target.value }))
+                }
+                placeholder={t("onlineSalePriceHint")}
+              />
+              <AmountInWords value={form.onlineSalePrice} />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label>{t("productImages")}</Label>
+            <div className="flex flex-wrap gap-2">
+              <Input
+                className="min-w-[220px] flex-1"
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                placeholder="https://..."
+              />
+              <Button type="button" variant="outline" onClick={addImageUrl}>
+                {t("addImage")}
+              </Button>
+            </div>
+            {images.length ? (
+              <ul className="space-y-2">
+                {images.map((url) => (
+                  <li
+                    key={url}
+                    className="flex items-start gap-3 rounded-lg border border-border p-2"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={url}
+                      alt=""
+                      className="h-14 w-14 rounded object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs text-muted-foreground">
+                        {url}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="mt-1 h-7 px-2 text-rose-600"
+                        onClick={() => removeImage(url)}
+                      >
+                        {t("remove")}
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {t("noImagesYet")}
+              </p>
+            )}
+          </div>
         </PageCard>
 
         {!showStockMatrix ? (
@@ -532,7 +639,7 @@ export default function CreateProductPage({ shopAccessOk }) {
             ) : null}
 
             {(!hasColor || colorList.length > 0) &&
-            (!hasSize || sizes.length > 0) ? (
+              (!hasSize || sizes.length > 0) ? (
               <div className="mt-5 overflow-x-auto rounded-lg border border-border bg-card">
                 <div
                   className="min-w-[420px]"
@@ -556,22 +663,20 @@ export default function CreateProductPage({ shopAccessOk }) {
                   {matrixColors.map((color, rowIndex) => (
                     <div key={`row-${String(color)}`} className="contents">
                       <div
-                        className={`flex h-12 items-center px-3 text-sm font-medium text-foreground ${
-                          rowIndex < matrixColors.length - 1
-                            ? "border-b border-border"
-                            : ""
-                        }`}
+                        className={`flex h-12 items-center px-3 text-sm font-medium text-foreground ${rowIndex < matrixColors.length - 1
+                          ? "border-b border-border"
+                          : ""
+                          }`}
                       >
                         {color || "Default"}
                       </div>
                       {matrixSizes.map((size) => (
                         <div
                           key={stockKey(color, size)}
-                          className={`flex h-12 items-center justify-center border-l border-border px-2 ${
-                            rowIndex < matrixColors.length - 1
-                              ? "border-b border-border"
-                              : ""
-                          }`}
+                          className={`flex h-12 items-center justify-center border-l border-border px-2 ${rowIndex < matrixColors.length - 1
+                            ? "border-b border-border"
+                            : ""
+                            }`}
                         >
                           <Input
                             type="number"

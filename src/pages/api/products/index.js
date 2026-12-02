@@ -46,8 +46,8 @@ export default async function handler(req, res) {
     let productQuery = Product.find({ shopId })
       .select(
         lite
-          ? "productName articleNo brandId defaultSalePrice defaultPurchasePrice hasColor hasSize isActive"
-          : "productName articleNo brandId categoryId defaultSalePrice defaultPurchasePrice hasColor hasSize isActive createdAt",
+          ? "productName articleNo brandId defaultSalePrice defaultPurchasePrice hasColor hasSize isActive showOnWebsite"
+          : "productName articleNo brandId categoryId defaultSalePrice defaultPurchasePrice hasColor hasSize isActive showOnWebsite images createdAt",
       )
       .populate("brandId", "name")
       .sort({ createdAt: -1 });

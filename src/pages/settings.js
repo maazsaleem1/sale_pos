@@ -77,6 +77,32 @@ export default function SettingsPage({ shopAccessOk }) {
               <span className="text-muted-foreground">{t("shops")}:</span>{" "}
               {session?.user?.shopName}
             </p>
+            {session?.user?.shopId ? (
+              <p className="break-all">
+                <span className="text-muted-foreground">{t("shopId")}:</span>{" "}
+                <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
+                  {session.user.shopId}
+                </code>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="ms-1 h-7 px-2"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(
+                        String(session.user.shopId),
+                      );
+                      toast.success(t("shopIdCopied"));
+                    } catch {
+                      toast.error(t("copyFailed"));
+                    }
+                  }}
+                >
+                  {t("copy")}
+                </Button>
+              </p>
+            ) : null}
             <p>
               <span className="text-muted-foreground">{t("owner")}:</span>{" "}
               {session?.user?.name}

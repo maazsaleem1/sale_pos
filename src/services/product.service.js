@@ -52,6 +52,14 @@ export async function createProduct(shopId, userId, data) {
     defaultPurchasePrice: data.defaultPurchasePrice,
     defaultSalePrice: data.defaultSalePrice,
     isActive: data.isActive !== false,
+    showOnWebsite: !!data.showOnWebsite,
+    onlineSalePrice:
+      data.onlineSalePrice != null && data.onlineSalePrice !== ""
+        ? Number(data.onlineSalePrice)
+        : null,
+    images: Array.isArray(data.images)
+      ? data.images.map((u) => String(u).trim()).filter(Boolean)
+      : [],
   });
 
   try {
@@ -241,6 +249,20 @@ export async function updateProduct(shopId, userId, data) {
   }
   if (data.hasColor !== undefined) product.hasColor = !!data.hasColor;
   if (data.hasSize !== undefined) product.hasSize = !!data.hasSize;
+  if (data.showOnWebsite !== undefined) {
+    product.showOnWebsite = !!data.showOnWebsite;
+  }
+  if (data.onlineSalePrice !== undefined) {
+    product.onlineSalePrice =
+      data.onlineSalePrice != null && data.onlineSalePrice !== ""
+        ? Number(data.onlineSalePrice)
+        : null;
+  }
+  if (data.images !== undefined) {
+    product.images = Array.isArray(data.images)
+      ? data.images.map((u) => String(u).trim()).filter(Boolean)
+      : [];
+  }
 
   if (data.removeVariantIds?.length) {
     for (const variantId of data.removeVariantIds) {
