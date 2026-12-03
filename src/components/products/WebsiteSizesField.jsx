@@ -1,5 +1,8 @@
 import { Label } from "@/components/ui/label";
-import { getSizeChoicesForProductType } from "@/lib/product-types";
+import {
+  getSizeChoicesForChart,
+  getSizeChoicesForProductType,
+} from "@/lib/product-types";
 
 /**
  * Admin clicks which sizes are available on the website.
@@ -11,8 +14,11 @@ export function WebsiteSizesField({
   t,
   disabled = false,
   productType = "Tshirt",
+  sizeChart = null,
 }) {
-  const choices = getSizeChoicesForProductType(productType);
+  const choices = sizeChart
+    ? getSizeChoicesForChart(sizeChart)
+    : getSizeChoicesForProductType(productType);
   const selected = new Set((value || []).map(String));
 
   function toggle(size) {
@@ -28,9 +34,7 @@ export function WebsiteSizesField({
       <Label>{t("websiteSizes")}</Label>
       <p className="text-xs text-muted-foreground">
         {t("websiteSizesHint")}{" "}
-        {productType
-          ? t("websiteSizesForType", { type: productType })
-          : null}
+        {productType ? t("websiteSizesForType", { type: productType }) : null}
       </p>
       <div className="flex flex-wrap gap-2">
         {choices.map((size) => {

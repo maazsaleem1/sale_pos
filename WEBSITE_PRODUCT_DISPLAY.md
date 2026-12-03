@@ -22,8 +22,8 @@ Product create/edit:
 1. **Product type** select — T-Shirt / Shirt / Pants / Trouser / Jeans / …  
 2. **Show on website** ON  
 3. **Website sizes** — type ke hisaab se **dynamic**:  
-   - T-Shirt / Shirt / Hoodie → **S M L XL XXL**  
-   - Pants / Trouser / Jeans → **28 30 32 34 36 38 40 42 44**  
+   - T-Shirt / Shirt / Hoodie / Trouser → **S M L XL XXL XXXL**  
+   - Pants / Jeans → **28 30 32 34 36 38 40 42 44**  
    - Clicked = available; not clicked = cross on website  
 4. **Website colours** — name + swatch + colour photo (click → that image)  
 5. Description, gallery, optional online sale price  

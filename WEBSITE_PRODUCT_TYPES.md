@@ -31,8 +31,8 @@ Sizes:
 
 | Type | Size buttons |
 |------|----------------|
-| T-Shirt, Shirt, Hoodie, Jacket, custom Other | S M L XL XXL |
-| Pants, Trouser, Jeans, Shorts | 28–44 |
+| T-Shirt, Shirt, Hoodie, Jacket, Trouser, custom Other | S M L XL XXL XXXL |
+| Pants, Jeans, Shorts | 28–44 |
 
 ---
 

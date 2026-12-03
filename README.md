@@ -63,6 +63,8 @@ Public catalog API for the clothing website (replace Firebase products):
 - Product type filter chips (Tshirt / Pants / custom Other): [`WEBSITE_PRODUCT_TYPES.md`](./WEBSITE_PRODUCT_TYPES.md)
 - Online orders + reviews: [`WEBSITE_ORDERS_REVIEWS.md`](./WEBSITE_ORDERS_REVIEWS.md)
 - Order confirmation email (EmailJS HTML): [`EMAIL_ORDER_TEMPLATE.md`](./EMAIL_ORDER_TEMPLATE.md)
+- Website nested menu (Mens → Tshirt → …): [`WEBSITE_MENU.md`](./WEBSITE_MENU.md)
+- Full website design / AI brief (theme, 3D motion, PDP, checkout): [`WEBSITE_DESIGN_BRIEF.md`](./WEBSITE_DESIGN_BRIEF.md)
 - Endpoints: `/api/public/products`, `/api/public/categories`, `/api/public/product-types`, `/api/public/orders`, `/api/public/reviews`
 
 ## Notes

@@ -35,6 +35,7 @@ import { ProductImagesField } from "@/components/products/ProductImagesField";
 import { WebsiteSizesField } from "@/components/products/WebsiteSizesField";
 import { WebsiteColorsField } from "@/components/products/WebsiteColorsField";
 import { ProductTypeField } from "@/components/products/ProductTypeField";
+import { WebsiteCategoryField } from "@/components/products/WebsiteCategoryField";
 import { productTypeSelectValue } from "@/lib/product-types";
 import { VariantQr } from "@/components/products/VariantQr";
 
@@ -67,6 +68,9 @@ export default function EditProductPage({ shopAccessOk }) {
     isActive: true,
     showOnWebsite: false,
     productType: "Tshirt",
+    websiteCategoryId: "",
+    isNewArrival: false,
+    sizeChart: null,
     onlineSalePrice: "",
     websiteSizes: [],
     websiteColors: [],
@@ -119,6 +123,11 @@ export default function EditProductPage({ shopAccessOk }) {
         isActive: p.product.isActive !== false,
         showOnWebsite: !!p.product.showOnWebsite,
         productType: p.product.productType || "Tshirt",
+        websiteCategoryId: p.product.websiteCategoryId
+          ? String(p.product.websiteCategoryId)
+          : "",
+        isNewArrival: !!p.product.isNewArrival,
+        sizeChart: null,
         onlineSalePrice:
           p.product.onlineSalePrice != null
             ? String(p.product.onlineSalePrice)
@@ -135,9 +144,7 @@ export default function EditProductPage({ shopAccessOk }) {
           : [],
       });
       setImages(
-        Array.isArray(p.product.images)
-          ? p.product.images.filter(Boolean)
-          : [],
+        Array.isArray(p.product.images) ? p.product.images.filter(Boolean) : [],
       );
       setVariants(
         (p.variants || []).map((v) => ({
@@ -290,6 +297,8 @@ export default function EditProductPage({ shopAccessOk }) {
         isActive: form.isActive,
         showOnWebsite: !!form.showOnWebsite,
         productType: form.productType || null,
+        websiteCategoryId: form.websiteCategoryId || null,
+        isNewArrival: !!form.isNewArrival,
         onlineSalePrice:
           form.onlineSalePrice !== "" && form.onlineSalePrice != null
             ? Number(form.onlineSalePrice)
@@ -381,7 +390,7 @@ export default function EditProductPage({ shopAccessOk }) {
                   <SelectValue>
                     {form.brandId
                       ? brands.find((b) => String(b._id) === form.brandId)
-                        ?.name || t("brand")
+                          ?.name || t("brand")
                       : t("noBrand")}
                   </SelectValue>
                 </SelectTrigger>
@@ -410,8 +419,8 @@ export default function EditProductPage({ shopAccessOk }) {
                   <SelectValue>
                     {form.categoryId
                       ? categories.find(
-                        (c) => String(c._id) === form.categoryId,
-                      )?.name || t("category")
+                          (c) => String(c._id) === form.categoryId,
+                        )?.name || t("category")
                       : t("noCategory")}
                   </SelectValue>
                 </SelectTrigger>
@@ -440,7 +449,7 @@ export default function EditProductPage({ shopAccessOk }) {
                   <SelectValue>
                     {form.supplierId
                       ? suppliers.find((s) => String(s._id) === form.supplierId)
-                        ?.name || t("supplier")
+                          ?.name || t("supplier")
                       : t("noSupplier")}
                   </SelectValue>
                 </SelectTrigger>
@@ -504,12 +513,19 @@ export default function EditProductPage({ shopAccessOk }) {
           </label>
           {form.showOnWebsite ? (
             <>
+              <WebsiteCategoryField
+                websiteCategoryId={form.websiteCategoryId}
+                isNewArrival={form.isNewArrival}
+                t={t}
+                onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
+              />
               <WebsiteSizesField
                 value={form.websiteSizes}
                 onChange={(websiteSizes) =>
                   setForm((f) => ({ ...f, websiteSizes }))
                 }
                 productType={form.productType || "Tshirt"}
+                sizeChart={form.sizeChart}
                 t={t}
               />
               <WebsiteColorsField

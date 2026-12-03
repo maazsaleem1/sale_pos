@@ -140,6 +140,27 @@ export const translations = {
     productDescription: "Description (website)",
     productDescriptionHint:
       "Shown on the website product page. Short fabric / fit details work best.",
+    websiteMenu: "Website menu",
+    websiteMenuHint:
+      "Nested menu for the storefront (Mens → Tshirt → Dropshoulder). Seeded automatically; edit or add children as needed.",
+    websiteMenuTree: "Menu tree",
+    websiteMenuEmpty: "No menu items yet",
+    websiteMenuAdded: "Menu item added",
+    websiteMenuDeleted: "Menu item deleted",
+    websiteMenuCategory: "Website menu category",
+    websiteMenuCategoryHint:
+      "Pick where this product appears (e.g. Mens › Tshirt › Dropshoulder).",
+    websiteMenuNone: "No website category",
+    websiteMenuGroup: "group",
+    isNewArrival: "New Arrival",
+    isNewArrivalHint: "Show under website New Arrival",
+    parentCategory: "Parent",
+    topLevel: "Top level",
+    sizeChart: "Size chart",
+    sizeChartInherit: "Inherit from parent",
+    addChild: "Add child",
+    confirmDeleteWebsiteMenu:
+      "Delete “{name}”? Only empty categories can be removed.",
     productType: "Product type",
     productTypeOther: "Other (write your own)",
     productTypeCustom: "Custom type name",
@@ -148,7 +169,7 @@ export const translations = {
       "This exact name appears as a filter chip on the website.",
     productTypeCustomRequired: "Write the custom product type name",
     productTypeHint:
-      "Used on the website filter (e.g. T-Shirts). Pants/Trouser use waist sizes 28–44; T-Shirt/Shirt use S–XXL. Choose Other to type your own type.",
+      "Used on the website filter (e.g. T-Shirts). Pants/Jeans use waist 28–44; T-Shirt/Shirt/Trouser use S–XXXL. Choose Other to type your own type.",
     websiteSizesForType: "Sizes for {type}.",
     articleNo: "Article no",
     noBrand: "No brand",
@@ -164,7 +185,7 @@ export const translations = {
     showOnWebsite: "Show on website",
     websiteSizes: "Website available sizes",
     websiteSizesHint:
-      "Click sizes that customers can choose on the website (S–XXL). Clicked = available. Not clicked = crossed / off. Piece quantity is never shown online.",
+      "Click sizes that customers can choose on the website (S–XXXL or 28–44). Clicked = available. Not clicked = crossed / off. Piece quantity is never shown online.",
     websiteSizesNone:
       "No size selected — click at least one size if this product has sizes online.",
     websiteSizeOn: "Available on website",
@@ -705,6 +726,27 @@ export const translations = {
     productDescription: "تفصیل (ویب سائٹ)",
     productDescriptionHint:
       "ویب سائٹ پروڈکٹ پیج پر دکھے گی۔ کپڑا / فٹ کی مختصر تفصیل بہتر ہے۔",
+    websiteMenu: "ویب سائٹ مینو",
+    websiteMenuHint:
+      "اسٹور مینو (Mens → Tshirt → Dropshoulder)۔ خود بخود بن جاتا ہے؛ ضرورت ہو تو ایڈٹ/چائلڈ شامل کریں۔",
+    websiteMenuTree: "مینو ٹری",
+    websiteMenuEmpty: "ابھی کوئی مینو آئٹم نہیں",
+    websiteMenuAdded: "مینو آئٹم شامل ہو گیا",
+    websiteMenuDeleted: "مینو آئٹم حذف ہو گیا",
+    websiteMenuCategory: "ویب سائٹ مینو کیٹیگری",
+    websiteMenuCategoryHint:
+      "پروڈکٹ کہاں دکھے (جیسے Mens › Tshirt › Dropshoulder)۔",
+    websiteMenuNone: "کوئی ویب کیٹیگری نہیں",
+    websiteMenuGroup: "گروپ",
+    isNewArrival: "New Arrival",
+    isNewArrivalHint: "ویب سائٹ New Arrival میں دکھائیں",
+    parentCategory: "پیرنٹ",
+    topLevel: "ٹاپ لیول",
+    sizeChart: "سائز چارٹ",
+    sizeChartInherit: "پیرنٹ سے لیں",
+    addChild: "چائلڈ شامل کریں",
+    confirmDeleteWebsiteMenu:
+      "“{name}” حذف کریں؟ صرف خالی کیٹیگری ہٹائی جا سکتی ہے۔",
     productType: "پروڈکٹ کی قسم",
     productTypeOther: "دیگر (خود لکھیں)",
     productTypeCustom: "کسٹم قسم کا نام",
@@ -712,7 +754,7 @@ export const translations = {
     productTypeCustomHint: "یہی نام ویب سائٹ پر فلٹر چپ کی طرح دکھے گا۔",
     productTypeCustomRequired: "کسٹم پروڈکٹ قسم کا نام لکھیں",
     productTypeHint:
-      "ویب سائٹ فلٹر کے لیے۔ Pants/Trouser = 28–44؛ T-Shirt/Shirt = S–XXL۔ Other سے اپنا نام لکھیں۔",
+      "ویب سائٹ فلٹر کے لیے۔ Pants/Jeans = 28–44؛ T-Shirt/Shirt/Trouser = S–XXXL۔ Other سے اپنا نام لکھیں۔",
     websiteSizesForType: "{type} کے سائز۔",
     articleNo: "آرٹیکل نمبر",
     noBrand: "کوئی برانڈ نہیں",
@@ -728,7 +770,7 @@ export const translations = {
     showOnWebsite: "ویب سائٹ پر دکھائیں",
     websiteSizes: "ویب سائٹ پر دستیاب سائز",
     websiteSizesHint:
-      "جو سائز ویب سائٹ پر چننے ہوں ان پر کلک کریں (S–XXL)۔ کلک = دستیاب۔ بغیر کلک = کراس / آف۔ پیسز کی تعداد آن لائن نہیں دکھے گی۔",
+      "جو سائز ویب سائٹ پر چننے ہوں ان پر کلک کریں (S–XXXL یا 28–44)۔ کلک = دستیاب۔ بغیر کلک = کراس / آف۔ پیسز کی تعداد آن لائن نہیں دکھے گی۔",
     websiteSizesNone:
       "کوئی سائز منتخب نہیں — اگر آن لائن سائز ہیں تو کم از کم ایک پر کلک کریں۔",
     websiteSizeOn: "ویب سائٹ پر دستیاب",

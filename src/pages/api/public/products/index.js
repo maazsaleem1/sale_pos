@@ -32,6 +32,9 @@ export default async function handler(req, res) {
     const products = await listPublicProducts(shopId, {
       categoryId: req.query.categoryId,
       productType: req.query.productType,
+      websiteCategoryId: req.query.websiteCategoryId,
+      categorySlug: req.query.categorySlug,
+      newArrival: req.query.newArrival,
       q: req.query.q,
       limit: req.query.limit,
     });

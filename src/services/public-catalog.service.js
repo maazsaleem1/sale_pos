@@ -8,9 +8,16 @@ import "@/models/Brand";
 import { isShopAccessActive } from "@/lib/permissions";
 import {
   getSizeChoicesForProductType,
+  getSizeChoicesForChart,
   getProductTypeLabel,
   PRESET_PRODUCT_TYPES,
 } from "@/lib/product-types";
+import {
+  findCategoryBySlug,
+  getCategorySubtreeIds,
+  resolveSizeChart,
+  listWebsiteCategoriesFlat,
+} from "@/services/website-category.service";
 
 function toId(value) {
   if (!value) return null;
@@ -73,7 +80,7 @@ function buildSalePrices(product, sellingPrice) {
   };
 }
 
-export function mapPublicProduct(product, variants = []) {
+export function mapPublicProduct(product, variants = [], categoryMeta = null) {
   const activeVariants = variants.filter((v) => v.isActive !== false);
   const sellingPrice =
     product.onlineSalePrice != null && product.onlineSalePrice !== ""
@@ -84,7 +91,13 @@ export function mapPublicProduct(product, variants = []) {
   const websiteSizes = Array.isArray(product.websiteSizes)
     ? product.websiteSizes.map(String)
     : [];
-  const sizeOptions = buildSizeOptions(websiteSizes, productType || "Tshirt");
+  const sizeChart = categoryMeta?.sizeChart || null;
+  const sizeOptions = sizeChart
+    ? getSizeChoicesForChart(sizeChart).map((size) => {
+        const available = new Set(websiteSizes).has(size);
+        return { size, available, disabled: !available };
+      })
+    : buildSizeOptions(websiteSizes, productType || "Tshirt");
   const availableSizeSet = new Set(
     sizeOptions.filter((o) => o.available).map((o) => o.size),
   );
@@ -137,6 +150,24 @@ export function mapPublicProduct(product, variants = []) {
     description: product.description || null,
     productType,
     productTypeLabel: getProductTypeLabel(productType),
+    websiteCategoryId: product.websiteCategoryId
+      ? String(
+          typeof product.websiteCategoryId === "object" &&
+            product.websiteCategoryId._id
+            ? product.websiteCategoryId._id
+            : product.websiteCategoryId,
+        )
+      : null,
+    websiteCategory: categoryMeta
+      ? {
+          id: categoryMeta.id,
+          name: categoryMeta.name,
+          slug: categoryMeta.slug,
+          pathLabel: categoryMeta.pathLabel || categoryMeta.name,
+          sizeChart: categoryMeta.sizeChart || null,
+        }
+      : null,
+    isNewArrival: !!product.isNewArrival,
     images: Array.isArray(product.images) ? product.images.slice(0, 4) : [],
     /** Main / thumbnail — first gallery URL (website Multikart imageUrl) */
     imageUrl:
@@ -198,9 +229,55 @@ export async function resolvePublicShop(shopId) {
   };
 }
 
+async function buildCategoryMetaMap(shopId, products) {
+  const flat = await listWebsiteCategoriesFlat(shopId);
+  const map = new Map(flat.map((c) => [String(c._id), c]));
+  const metaById = {};
+
+  function pathLabel(c) {
+    const parts = [c.name];
+    let cur = c;
+    const guard = new Set();
+    while (cur?.parentId && !guard.has(String(cur._id))) {
+      guard.add(String(cur._id));
+      cur = map.get(String(cur.parentId));
+      if (cur) parts.unshift(cur.name);
+    }
+    return parts.join(" › ");
+  }
+
+  for (const p of products) {
+    if (!p.websiteCategoryId) continue;
+    const id = String(
+      typeof p.websiteCategoryId === "object" && p.websiteCategoryId._id
+        ? p.websiteCategoryId._id
+        : p.websiteCategoryId,
+    );
+    if (metaById[id]) continue;
+    const c = map.get(id);
+    if (!c) continue;
+    metaById[id] = {
+      id,
+      name: c.name,
+      slug: c.slug,
+      pathLabel: pathLabel(c),
+      sizeChart: resolveSizeChart(map, id),
+    };
+  }
+  return metaById;
+}
+
 export async function listPublicProducts(
   shopId,
-  { categoryId, productType, q, limit } = {},
+  {
+    categoryId,
+    productType,
+    websiteCategoryId,
+    categorySlug,
+    newArrival,
+    q,
+    limit,
+  } = {},
 ) {
   const query = {
     shopId,
@@ -213,6 +290,35 @@ export async function listPublicProducts(
   if (productType && String(productType).trim()) {
     query.productType = String(productType).trim();
   }
+
+  const wantNew =
+    newArrival === true ||
+    newArrival === "1" ||
+    newArrival === "true" ||
+    String(categorySlug || "").toLowerCase() === "new-arrival";
+
+  if (wantNew) {
+    query.isNewArrival = true;
+  } else {
+    let catId = websiteCategoryId || null;
+    if (!catId && categorySlug) {
+      const found = await findCategoryBySlug(shopId, categorySlug);
+      if (found?.special === "newArrival") {
+        query.isNewArrival = true;
+      } else if (found) {
+        catId = String(found._id);
+      } else {
+        return [];
+      }
+    }
+    if (catId && mongoose.Types.ObjectId.isValid(String(catId))) {
+      const ids = await getCategorySubtreeIds(shopId, catId);
+      query.websiteCategoryId = {
+        $in: ids.map((id) => new mongoose.Types.ObjectId(id)),
+      };
+    }
+  }
+
   if (q && String(q).trim()) {
     const term = String(q).trim();
     query.$or = [
@@ -250,9 +356,16 @@ export async function listPublicProducts(
     byProduct[key].push(v);
   }
 
-  return products.map((p) =>
-    mapPublicProduct(p, byProduct[String(p._id)] || []),
-  );
+  const metaMap = await buildCategoryMetaMap(shopId, products);
+
+  return products.map((p) => {
+    const cid = p.websiteCategoryId ? String(p.websiteCategoryId) : null;
+    return mapPublicProduct(
+      p,
+      byProduct[String(p._id)] || [],
+      cid ? metaMap[cid] || null : null,
+    );
+  });
 }
 
 export async function getPublicProduct(shopId, productId) {
@@ -278,7 +391,11 @@ export async function getPublicProduct(shopId, productId) {
     )
     .lean();
 
-  return mapPublicProduct(product, variants);
+  const metaMap = await buildCategoryMetaMap(shopId, [product]);
+  const cid = product.websiteCategoryId
+    ? String(product.websiteCategoryId)
+    : null;
+  return mapPublicProduct(product, variants, cid ? metaMap[cid] || null : null);
 }
 
 export async function listPublicCategories(shopId) {

@@ -71,6 +71,8 @@ export async function createProduct(shopId, userId, data) {
     isActive: data.isActive !== false,
     showOnWebsite: !!data.showOnWebsite,
     productType: data.productType || null,
+    websiteCategoryId: data.websiteCategoryId || undefined,
+    isNewArrival: !!data.isNewArrival,
     onlineSalePrice:
       data.onlineSalePrice != null && data.onlineSalePrice !== ""
         ? Number(data.onlineSalePrice)
@@ -279,6 +281,12 @@ export async function updateProduct(shopId, userId, data) {
   }
   if (data.productType !== undefined) {
     product.productType = data.productType || null;
+  }
+  if (data.websiteCategoryId !== undefined) {
+    product.websiteCategoryId = data.websiteCategoryId || null;
+  }
+  if (data.isNewArrival !== undefined) {
+    product.isNewArrival = !!data.isNewArrival;
   }
   if (data.onlineSalePrice !== undefined) {
     product.onlineSalePrice =

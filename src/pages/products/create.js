@@ -19,6 +19,7 @@ import { ProductImagesField } from "@/components/products/ProductImagesField";
 import { WebsiteSizesField } from "@/components/products/WebsiteSizesField";
 import { WebsiteColorsField } from "@/components/products/WebsiteColorsField";
 import { ProductTypeField } from "@/components/products/ProductTypeField";
+import { WebsiteCategoryField } from "@/components/products/WebsiteCategoryField";
 import { productTypeSelectValue } from "@/lib/product-types";
 import {
   Select,
@@ -59,6 +60,9 @@ export default function CreateProductPage({ shopAccessOk }) {
     amountPaidNow: "",
     showOnWebsite: false,
     productType: "Tshirt",
+    websiteCategoryId: "",
+    isNewArrival: false,
+    sizeChart: null,
     onlineSalePrice: "",
     websiteSizes: [],
     websiteColors: [],
@@ -232,6 +236,8 @@ export default function CreateProductPage({ shopAccessOk }) {
         defaultSalePrice: sale,
         showOnWebsite: !!form.showOnWebsite,
         productType: form.productType || null,
+        websiteCategoryId: form.websiteCategoryId || null,
+        isNewArrival: !!form.isNewArrival,
         onlineSalePrice:
           form.onlineSalePrice !== "" && form.onlineSalePrice != null
             ? Number(form.onlineSalePrice)
@@ -275,10 +281,10 @@ export default function CreateProductPage({ shopAccessOk }) {
   const previewSupplierDue =
     form.supplierId && previewStock > 0
       ? Math.max(
-        0,
-        previewPurchaseCost -
-        (Number.isFinite(paidNowNum) && paidNowNum > 0 ? paidNowNum : 0),
-      )
+          0,
+          previewPurchaseCost -
+            (Number.isFinite(paidNowNum) && paidNowNum > 0 ? paidNowNum : 0),
+        )
       : 0;
 
   return (
@@ -339,7 +345,7 @@ export default function CreateProductPage({ shopAccessOk }) {
                   <SelectValue placeholder="Optional">
                     {form.brandId
                       ? brands.find((b) => String(b._id) === form.brandId)
-                        ?.name || "Selected brand"
+                          ?.name || "Selected brand"
                       : "No brand"}
                   </SelectValue>
                 </SelectTrigger>
@@ -368,8 +374,8 @@ export default function CreateProductPage({ shopAccessOk }) {
                   <SelectValue placeholder="Optional">
                     {form.categoryId
                       ? categories.find(
-                        (c) => String(c._id) === form.categoryId,
-                      )?.name || "Selected category"
+                          (c) => String(c._id) === form.categoryId,
+                        )?.name || "Selected category"
                       : "No category"}
                   </SelectValue>
                 </SelectTrigger>
@@ -398,7 +404,7 @@ export default function CreateProductPage({ shopAccessOk }) {
                   <SelectValue placeholder="Optional">
                     {form.supplierId
                       ? suppliers.find((s) => String(s._id) === form.supplierId)
-                        ?.name || "Selected supplier"
+                          ?.name || "Selected supplier"
                       : "No supplier"}
                   </SelectValue>
                 </SelectTrigger>
@@ -495,12 +501,19 @@ export default function CreateProductPage({ shopAccessOk }) {
           </label>
           {form.showOnWebsite ? (
             <>
+              <WebsiteCategoryField
+                websiteCategoryId={form.websiteCategoryId}
+                isNewArrival={form.isNewArrival}
+                t={t}
+                onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
+              />
               <WebsiteSizesField
                 value={form.websiteSizes}
                 onChange={(websiteSizes) =>
                   setForm((f) => ({ ...f, websiteSizes }))
                 }
                 productType={form.productType || "Tshirt"}
+                sizeChart={form.sizeChart}
                 t={t}
               />
               <WebsiteColorsField
@@ -631,7 +644,7 @@ export default function CreateProductPage({ shopAccessOk }) {
             ) : null}
 
             {(!hasColor || colorList.length > 0) &&
-              (!hasSize || sizes.length > 0) ? (
+            (!hasSize || sizes.length > 0) ? (
               <div className="mt-5 overflow-x-auto rounded-lg border border-border bg-card">
                 <div
                   className="min-w-[420px]"
@@ -655,20 +668,22 @@ export default function CreateProductPage({ shopAccessOk }) {
                   {matrixColors.map((color, rowIndex) => (
                     <div key={`row-${String(color)}`} className="contents">
                       <div
-                        className={`flex h-12 items-center px-3 text-sm font-medium text-foreground ${rowIndex < matrixColors.length - 1
-                          ? "border-b border-border"
-                          : ""
-                          }`}
+                        className={`flex h-12 items-center px-3 text-sm font-medium text-foreground ${
+                          rowIndex < matrixColors.length - 1
+                            ? "border-b border-border"
+                            : ""
+                        }`}
                       >
                         {color || "Default"}
                       </div>
                       {matrixSizes.map((size) => (
                         <div
                           key={stockKey(color, size)}
-                          className={`flex h-12 items-center justify-center border-l border-border px-2 ${rowIndex < matrixColors.length - 1
-                            ? "border-b border-border"
-                            : ""
-                            }`}
+                          className={`flex h-12 items-center justify-center border-l border-border px-2 ${
+                            rowIndex < matrixColors.length - 1
+                              ? "border-b border-border"
+                              : ""
+                          }`}
                         >
                           <Input
                             type="number"

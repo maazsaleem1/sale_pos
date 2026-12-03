@@ -90,13 +90,19 @@ export const productSchema = z.object({
   showOnWebsite: z.boolean().optional().default(false),
   /** Preset (Tshirt, Pants, …) or custom name when admin chose Other */
   productType: z.string().trim().min(1).max(40).optional().nullable(),
+  websiteCategoryId: z.string().optional().nullable(),
+  isNewArrival: z.boolean().optional().default(false),
   onlineSalePrice: z.coerce.number().min(0).optional().nullable(),
   images: z
     .array(z.string().trim().min(1))
     .max(4, "Maximum 4 images per product")
     .optional()
     .default([]),
-  websiteSizes: z.array(z.string().trim().min(1)).max(20).optional().default([]),
+  websiteSizes: z
+    .array(z.string().trim().min(1))
+    .max(20)
+    .optional()
+    .default([]),
   websiteColors: z
     .array(
       z.object({
@@ -161,6 +167,8 @@ export const updateProductSchema = z.object({
   showOnWebsite: z.boolean().optional(),
   /** Preset or custom type name (from Other) */
   productType: z.string().trim().min(1).max(40).optional().nullable(),
+  websiteCategoryId: z.string().optional().nullable(),
+  isNewArrival: z.boolean().optional(),
   onlineSalePrice: z.coerce.number().min(0).optional().nullable(),
   images: z
     .array(z.string().trim().min(1))
@@ -282,13 +290,7 @@ export const createOnlineOrderSchema = z.object({
 
 export const updateOnlineOrderStatusSchema = z.object({
   id: z.string().min(1),
-  status: z.enum([
-    "Pending",
-    "Accepted",
-    "Shipped",
-    "Delivered",
-    "Cancelled",
-  ]),
+  status: z.enum(["Pending", "Accepted", "Shipped", "Delivered", "Cancelled"]),
   trackingNumber: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
 });
