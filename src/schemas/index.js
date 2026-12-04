@@ -92,6 +92,8 @@ export const productSchema = z.object({
   productType: z.string().trim().min(1).max(40).optional().nullable(),
   websiteCategoryId: z.string().optional().nullable(),
   isNewArrival: z.boolean().optional().default(false),
+  sizeChartId: z.string().optional().nullable(),
+  showSizeGuide: z.boolean().optional().default(true),
   onlineSalePrice: z.coerce.number().min(0).optional().nullable(),
   images: z
     .array(z.string().trim().min(1))
@@ -169,6 +171,8 @@ export const updateProductSchema = z.object({
   productType: z.string().trim().min(1).max(40).optional().nullable(),
   websiteCategoryId: z.string().optional().nullable(),
   isNewArrival: z.boolean().optional(),
+  sizeChartId: z.string().optional().nullable(),
+  showSizeGuide: z.boolean().optional(),
   onlineSalePrice: z.coerce.number().min(0).optional().nullable(),
   images: z
     .array(z.string().trim().min(1))

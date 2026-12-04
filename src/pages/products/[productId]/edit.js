@@ -36,6 +36,7 @@ import { WebsiteSizesField } from "@/components/products/WebsiteSizesField";
 import { WebsiteColorsField } from "@/components/products/WebsiteColorsField";
 import { ProductTypeField } from "@/components/products/ProductTypeField";
 import { WebsiteCategoryField } from "@/components/products/WebsiteCategoryField";
+import { SizeGuideField } from "@/components/products/SizeGuideField";
 import { productTypeSelectValue } from "@/lib/product-types";
 import { VariantQr } from "@/components/products/VariantQr";
 
@@ -70,6 +71,8 @@ export default function EditProductPage({ shopAccessOk }) {
     productType: "Tshirt",
     websiteCategoryId: "",
     isNewArrival: false,
+    sizeChartId: "",
+    showSizeGuide: true,
     sizeChart: null,
     onlineSalePrice: "",
     websiteSizes: [],
@@ -127,6 +130,8 @@ export default function EditProductPage({ shopAccessOk }) {
           ? String(p.product.websiteCategoryId)
           : "",
         isNewArrival: !!p.product.isNewArrival,
+        sizeChartId: p.product.sizeChartId ? String(p.product.sizeChartId) : "",
+        showSizeGuide: p.product.showSizeGuide !== false,
         sizeChart: null,
         onlineSalePrice:
           p.product.onlineSalePrice != null
@@ -299,6 +304,8 @@ export default function EditProductPage({ shopAccessOk }) {
         productType: form.productType || null,
         websiteCategoryId: form.websiteCategoryId || null,
         isNewArrival: !!form.isNewArrival,
+        sizeChartId: form.sizeChartId || null,
+        showSizeGuide: form.showSizeGuide !== false,
         onlineSalePrice:
           form.onlineSalePrice !== "" && form.onlineSalePrice != null
             ? Number(form.onlineSalePrice)
@@ -516,6 +523,12 @@ export default function EditProductPage({ shopAccessOk }) {
               <WebsiteCategoryField
                 websiteCategoryId={form.websiteCategoryId}
                 isNewArrival={form.isNewArrival}
+                t={t}
+                onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
+              />
+              <SizeGuideField
+                sizeChartId={form.sizeChartId}
+                showSizeGuide={form.showSizeGuide}
                 t={t}
                 onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
               />

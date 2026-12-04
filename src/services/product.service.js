@@ -73,6 +73,8 @@ export async function createProduct(shopId, userId, data) {
     productType: data.productType || null,
     websiteCategoryId: data.websiteCategoryId || undefined,
     isNewArrival: !!data.isNewArrival,
+    sizeChartId: data.sizeChartId || undefined,
+    showSizeGuide: data.showSizeGuide !== false,
     onlineSalePrice:
       data.onlineSalePrice != null && data.onlineSalePrice !== ""
         ? Number(data.onlineSalePrice)
@@ -287,6 +289,12 @@ export async function updateProduct(shopId, userId, data) {
   }
   if (data.isNewArrival !== undefined) {
     product.isNewArrival = !!data.isNewArrival;
+  }
+  if (data.sizeChartId !== undefined) {
+    product.sizeChartId = data.sizeChartId || null;
+  }
+  if (data.showSizeGuide !== undefined) {
+    product.showSizeGuide = !!data.showSizeGuide;
   }
   if (data.onlineSalePrice !== undefined) {
     product.onlineSalePrice =

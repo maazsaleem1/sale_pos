@@ -22,6 +22,7 @@ import {
   PackageSearch,
   Star,
   Menu,
+  Ruler,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -55,6 +56,7 @@ const shopLinkDefs = [
   { href: "/brands", labelKey: "brands", icon: Tags },
   { href: "/categories", labelKey: "categories", icon: FolderTree },
   { href: "/website-menu", labelKey: "websiteMenu", icon: Menu },
+  { href: "/size-charts", labelKey: "sizeCharts", icon: Ruler },
   { href: "/suppliers", labelKey: "suppliers", icon: Truck },
   { href: "/online-orders", labelKey: "onlineOrders", icon: PackageSearch },
   { href: "/reviews", labelKey: "reviews", icon: Star },

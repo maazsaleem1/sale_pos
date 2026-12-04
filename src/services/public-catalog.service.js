@@ -18,6 +18,8 @@ import {
   resolveSizeChart,
   listWebsiteCategoriesFlat,
 } from "@/services/website-category.service";
+import SizeChart from "@/models/SizeChart";
+import { mapSizeChartPublic } from "@/services/size-chart.service";
 
 function toId(value) {
   if (!value) return null;
@@ -80,7 +82,12 @@ function buildSalePrices(product, sellingPrice) {
   };
 }
 
-export function mapPublicProduct(product, variants = [], categoryMeta = null) {
+export function mapPublicProduct(
+  product,
+  variants = [],
+  categoryMeta = null,
+  sizeGuide = null,
+) {
   const activeVariants = variants.filter((v) => v.isActive !== false);
   const sellingPrice =
     product.onlineSalePrice != null && product.onlineSalePrice !== ""
@@ -168,6 +175,7 @@ export function mapPublicProduct(product, variants = [], categoryMeta = null) {
         }
       : null,
     isNewArrival: !!product.isNewArrival,
+    sizeGuide: sizeGuide || null,
     images: Array.isArray(product.images) ? product.images.slice(0, 4) : [],
     /** Main / thumbnail — first gallery URL (website Multikart imageUrl) */
     imageUrl:
@@ -357,13 +365,18 @@ export async function listPublicProducts(
   }
 
   const metaMap = await buildCategoryMetaMap(shopId, products);
+  const guideMap = await buildSizeGuideMap(shopId, products);
 
   return products.map((p) => {
     const cid = p.websiteCategoryId ? String(p.websiteCategoryId) : null;
+    const sid = p.sizeChartId ? String(p.sizeChartId) : null;
+    const guide =
+      p.showSizeGuide !== false && sid ? guideMap[sid] || null : null;
     return mapPublicProduct(
       p,
       byProduct[String(p._id)] || [],
       cid ? metaMap[cid] || null : null,
+      guide,
     );
   });
 }
@@ -392,10 +405,43 @@ export async function getPublicProduct(shopId, productId) {
     .lean();
 
   const metaMap = await buildCategoryMetaMap(shopId, [product]);
+  const guideMap = await buildSizeGuideMap(shopId, [product]);
   const cid = product.websiteCategoryId
     ? String(product.websiteCategoryId)
     : null;
-  return mapPublicProduct(product, variants, cid ? metaMap[cid] || null : null);
+  const sid = product.sizeChartId ? String(product.sizeChartId) : null;
+  const guide =
+    product.showSizeGuide !== false && sid ? guideMap[sid] || null : null;
+  return mapPublicProduct(
+    product,
+    variants,
+    cid ? metaMap[cid] || null : null,
+    guide,
+  );
+}
+
+async function buildSizeGuideMap(shopId, products) {
+  const ids = [
+    ...new Set(
+      products
+        .filter((p) => p.showSizeGuide !== false && p.sizeChartId)
+        .map((p) => String(p.sizeChartId)),
+    ),
+  ].filter((id) => mongoose.Types.ObjectId.isValid(id));
+
+  if (!ids.length) return {};
+
+  const charts = await SizeChart.find({
+    shopId,
+    _id: { $in: ids },
+    isActive: true,
+  }).lean();
+
+  const map = {};
+  for (const c of charts) {
+    map[String(c._id)] = mapSizeChartPublic(c);
+  }
+  return map;
 }
 
 export async function listPublicCategories(shopId) {

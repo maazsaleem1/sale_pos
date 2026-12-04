@@ -36,6 +36,14 @@ const ProductSchema = new mongoose.Schema(
     },
     /** Shown under website "New Arrival" menu */
     isNewArrival: { type: Boolean, default: false },
+    /** Measurement guide table from Size Charts admin */
+    sizeChartId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "SizeChart",
+      default: null,
+    },
+    /** When true and sizeChartId set → show guide on website PDP */
+    showSizeGuide: { type: Boolean, default: true },
     hasColor: { type: Boolean, default: false },
     hasSize: { type: Boolean, default: false },
     defaultPurchasePrice: { type: Number, required: true },
