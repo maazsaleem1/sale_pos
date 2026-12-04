@@ -132,9 +132,15 @@ export async function createOnlineOrder(data) {
         orderOut = await markConfirmationEmailSent(order._id);
       }
     } catch (err) {
-      emailResult = { error: err.message };
+      emailResult = {
+        error: err.message,
+        to: orderOut?.customer?.email || null,
+      };
     }
   }
+
+  // EmailJS free plan ~1 req/sec — wait before owner alert
+  await new Promise((r) => setTimeout(r, 1200));
 
   // Always try owner alert on new website orders (independent of customer email)
   ownerEmailResult = await notifyOwnerNewOrder(orderOut, shop);

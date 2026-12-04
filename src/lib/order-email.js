@@ -117,6 +117,8 @@ export function formatOrderForEmail(order, shop) {
 
   const params = {
     order_id: order.orderNumber,
+    /** EmailJS template Subject field should be: {{subject}} */
+    subject: `Order Confirmed #${order.orderNumber}!`,
     email: order.customer?.email || "",
     customer_name: order.customer?.name || "",
     customer_first_name: firstName,
@@ -170,11 +172,10 @@ export function buildOrderConfirmationHtml(params, lineItems, cost) {
               </td>
               <td style="padding-left:14px;vertical-align:top;">
                 <div style="font-size:15px;font-weight:600;color:#111;line-height:1.35;">${escapeHtml(item.name)}</div>
-                ${
-                  item.meta
-                    ? `<div style="margin-top:4px;font-size:13px;color:#777;">${escapeHtml(item.meta)}</div>`
-                    : ""
-                }
+                ${item.meta
+          ? `<div style="margin-top:4px;font-size:13px;color:#777;">${escapeHtml(item.meta)}</div>`
+          : ""
+        }
                 <div style="margin-top:4px;font-size:13px;color:#777;">Qty: ${escapeHtml(item.units)}</div>
               </td>
               <td style="vertical-align:top;text-align:right;white-space:nowrap;font-size:15px;font-weight:600;color:#111;">
@@ -324,6 +325,19 @@ export function buildOrderConfirmationHtml(params, lineItems, cost) {
 </html>`;
 }
 
+function getResendConfig() {
+  const apiKey = String(process.env.RESEND_API_KEY || "").trim();
+  if (!apiKey) return null;
+  const from =
+    String(process.env.EMAIL_FROM || "").trim() ||
+    "Dressify <onboarding@resend.dev>";
+  const replyTo =
+    String(
+      process.env.EMAIL_REPLY_TO || process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "",
+    ).trim() || undefined;
+  return { apiKey, from, replyTo };
+}
+
 function getEmailJsConfig() {
   const serviceId = process.env.EMAILJS_SERVICE_ID;
   const templateId = process.env.EMAILJS_TEMPLATE_ID;
@@ -335,12 +349,52 @@ function getEmailJsConfig() {
   return { serviceId, templateId, publicKey, privateKey };
 }
 
-async function sendViaEmailJs(templateParams) {
+/**
+ * Preferred: Resend (domain SPF/DKIM → inbox).
+ * Fallback: EmailJS (often spam with free Gmail).
+ */
+async function sendTransactionalEmail({ to, subject, html, templateParams }) {
+  const resend = getResendConfig();
+  if (resend) {
+    const payload = {
+      from: resend.from,
+      to: [to],
+      subject,
+      html,
+    };
+    if (resend.replyTo) payload.reply_to = resend.replyTo;
+
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resend.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(
+        data?.message ||
+        data?.error?.message ||
+        `Resend failed (${res.status})`,
+      );
+    }
+    return {
+      ok: true,
+      provider: "resend",
+      id: data?.id || null,
+      to,
+      subject,
+    };
+  }
+
   const cfg = getEmailJsConfig();
   if (!cfg) {
     return {
       skipped: true,
-      reason: "EmailJS not configured (set EMAILJS_* env vars)",
+      reason:
+        "No email provider — set RESEND_API_KEY (+ EMAIL_FROM) or EMAILJS_*",
     };
   }
 
@@ -360,10 +414,10 @@ async function sendViaEmailJs(templateParams) {
 
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw new Error(text || `Email send failed (${res.status})`);
+    throw new Error(text || `EmailJS send failed (${res.status})`);
   }
 
-  return { ok: true };
+  return { ok: true, provider: "emailjs", to, subject };
 }
 
 function posAdminBaseUrl() {
@@ -402,11 +456,10 @@ export function buildOwnerNewOrderHtml(params, lineItems) {
       <tr>
         <td style="padding:10px 0;border-bottom:1px solid #ececec;font-size:14px;color:#111;">
           ${escapeHtml(item.name)}
-          ${
-            item.meta
-              ? `<div style="font-size:12px;color:#777;margin-top:2px;">${escapeHtml(item.meta)}</div>`
-              : ""
-          }
+          ${item.meta
+          ? `<div style="font-size:12px;color:#777;margin-top:2px;">${escapeHtml(item.meta)}</div>`
+          : ""
+        }
           <div style="font-size:12px;color:#777;">Qty: ${escapeHtml(item.units)}</div>
         </td>
         <td style="padding:10px 0;border-bottom:1px solid #ececec;font-size:14px;font-weight:600;text-align:right;color:#111;white-space:nowrap;">
@@ -459,7 +512,7 @@ export function buildOwnerNewOrderHtml(params, lineItems) {
               <div style="font-size:13px;font-weight:700;color:#111;margin-bottom:6px;">Customer</div>
               <div style="font-size:14px;line-height:1.55;color:#555;">
                 ${escapeHtml(params.customer_name)}<br />
-                ${escapeHtml(params.email)}<br />
+                ${escapeHtml(params.customer_email || params.email)}<br />
                 ${escapeHtml(params.customer_phone || "—")}<br />
                 ${escapeHtml(params.shipping_address)}
               </div>
@@ -495,12 +548,8 @@ export function buildOwnerNewOrderHtml(params, lineItems) {
 }
 
 /**
- * Send via EmailJS REST (optional). Needs env:
- * EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, EMAILJS_PUBLIC_KEY
- * Optional: EMAILJS_PRIVATE_KEY for server sends
- *
- * EmailJS template body should be only: {{{html_content}}}
- * Template "To" email field must use {{email}}
+ * Customer order confirmation.
+ * Prefer Resend (RESEND_API_KEY). Fallback EmailJS if Resend not set.
  */
 export async function sendOrderConfirmationEmail(order, shop) {
   const email = order?.customer?.email;
@@ -509,12 +558,16 @@ export async function sendOrderConfirmationEmail(order, shop) {
   }
 
   const templateParams = formatOrderForEmail(order, shop);
-  return sendViaEmailJs(templateParams);
+  return sendTransactionalEmail({
+    to: email,
+    subject: templateParams.subject,
+    html: templateParams.html_content,
+    templateParams,
+  });
 }
 
 /**
  * Alert shop owner that a new website order arrived.
- * Same EmailJS service/template; `email` = owner address; different html_content.
  */
 export async function sendOwnerNewOrderEmail(order, shop, ownerEmail) {
   const to = String(ownerEmail || "").trim();
@@ -528,8 +581,11 @@ export async function sendOwnerNewOrderEmail(order, shop, ownerEmail) {
 
   const customerParams = formatOrderForEmail(order, shop);
   const lineItems = customerParams.orders || [];
+  const subject = `New website order #${order.orderNumber}`;
   const params = {
     ...customerParams,
+    subject,
+    customer_email: customerParams.email,
     email: to,
     to_email: to,
     owner_email: to,
@@ -538,7 +594,12 @@ export async function sendOwnerNewOrderEmail(order, shop, ownerEmail) {
   };
   params.html_content = buildOwnerNewOrderHtml(params, lineItems);
 
-  return sendViaEmailJs(params);
+  return sendTransactionalEmail({
+    to,
+    subject,
+    html: params.html_content,
+    templateParams: params,
+  });
 }
 
 export { DEFAULT_SHIPPING_PKR, STATUS_MESSAGES, STATUS_BADGE };

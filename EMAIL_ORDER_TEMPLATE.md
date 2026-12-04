@@ -1,74 +1,117 @@
-# Order confirmation email (EmailJS)
+# Order emails (website ↔ POS) — Resend (recommended)
 
-POS sends confirmation when:
+**Problem:** Free Gmail + EmailJS → customer mails **spam** mein jati hain.  
+**Fix:** **Resend** + apna domain (`dressifyclothing.com`) — SPF/DKIM → Inbox.
 
-1. Website creates an order (`POST /api/public/orders`, default `sendEmail: true`)
-2. Admin clicks **Send / Resend confirmation email** on Online orders
+**Kaun bhejta hai?** POS server.  
+**Website:** sirf `POST /api/public/orders` — browser EmailJS **nahi**.
 
-## Env (POS `.env.local` + Vercel)
+---
 
-Use the **same** Dressify EmailJS app as the website:
+## Aap ab yeh karo (checklist)
+
+### 1) Resend account
+
+1. [resend.com](https://resend.com) → Sign up
+2. **Domains** → Add `dressifyclothing.com`
+3. Jo DNS records Resend dikhaye (SPF, DKIM, optionally DMARC) apne domain DNS pe add karo
+4. Status **Verified** hone ka wait
+5. **API Keys** → Create → copy key (`re_…`)
+
+### 2) From address
+
+Domain verify ke baad From use karo, e.g.:
+
+`Dressify <orders@dressifyclothing.com>`
+
+(Verify se pehle testing ke liye Resend temporary `onboarding@resend.dev` allow karta hai — sirf apne signup email pe send; production ke liye domain zaroori.)
+
+### 3) Vercel (POS project) env
 
 ```env
-EMAILJS_SERVICE_ID=service_nzioc7a
-EMAILJS_TEMPLATE_ID=template_e7ha0k3
-EMAILJS_PUBLIC_KEY=hV25LzOUnqnnf2yMr
-EMAILJS_PRIVATE_KEY=   # EmailJS → Account → API keys → Private Key (needed for POS server send)
+RESEND_API_KEY=re_xxxxxxxx
+EMAIL_FROM=Dressify <orders@dressifyclothing.com>
+EMAIL_REPLY_TO=dressifysupport@gmail.com
+OWNER_NOTIFY_EMAIL=dressifysupport@gmail.com
+NEXT_PUBLIC_SUPPORT_EMAIL=dressifysupport@gmail.com
 NEXT_PUBLIC_WEBSITE_URL=https://dressifyclothing.com
-NEXT_PUBLIC_SUPPORT_EMAIL=support@dressify.com
 NEXT_PUBLIC_BRAND_NAME=Dressify
 NEXT_PUBLIC_BRAND_TAGLINE=Men's Clothing
-# Owner alert when website places a new order (recommended)
-OWNER_NOTIFY_EMAIL=you@gmail.com
-# Optional: POS link in owner email
 NEXT_PUBLIC_APP_URL=https://sale-pos-eta.vercel.app
 ```
 
-**Important:** Website browser send only needs the public key. POS calls EmailJS from the **server**, so set `EMAILJS_PRIVATE_KEY` or sends can fail/auth-error.
+**Redeploy** POS.
 
-## Owner notification (new website order)
+Agar `RESEND_API_KEY` set hai → POS **Resend** use karega (EmailJS ignore).  
+Agar Resend nahi → purana EmailJS fallback (spam risk).
 
-Customer ko confirmation email ke **saath**, POS owner ko bhi alert bhejta hai.
+### 4) Test
 
-| Priority | Source                                  |
-| -------- | --------------------------------------- |
-| 1        | `OWNER_NOTIFY_EMAIL` env                |
-| 2        | Shop owner user ka `email` (User model) |
-| 3        | `NEXT_PUBLIC_SUPPORT_EMAIL`             |
+1. Website se order — form pe apna Gmail
+2. Inbox check (spam rarely with verified domain)
+3. Owner pe “New website order”
+4. POS → Online orders → Email sent badge
 
-EmailJS template ka **To** field `{{email}}` hona chahiye — owner mail mein yeh owner address set hota hai, `html_content` alag “New order received” layout hota hai.
+---
 
-Owner email mein: order #, total, customer name/phone/address, items, **Open in POS → Online orders** button.
+## Flow
 
-Agar teeno sources empty → owner email skip (customer email phir bhi chal sakti hai).
+```
+Website checkout
+  → POST {POS_API}/api/public/orders  { customer.email, sendEmail: true }
+  → POS createOnlineOrder
+       ├─ Resend → customer.email   (Order Confirmed)
+       └─ Resend → OWNER_NOTIFY_EMAIL (New website order)
+```
 
-Restart `npm run dev` after changing env. On Vercel, add the same vars → Redeploy.
+| Mail     | To                   | From                  |
+| -------- | -------------------- | --------------------- |
+| Customer | Form email           | `EMAIL_FROM` (domain) |
+| Owner    | `OWNER_NOTIFY_EMAIL` | same                  |
 
-## Template (`template_e7ha0k3`)
+---
 
-Already in EmailJS — paste from website  
-`docs/email-templates/order-confirmation.html` if you need to restore it.
+## Website env (no email keys)
 
-POS payload matches website keys:
+```env
+NEXT_PUBLIC_POS_API_URL=https://sale-pos-eta.vercel.app
+NEXT_PUBLIC_POS_SHOP_ID=YOUR_SHOP_ID
+```
 
-| Key                                                  | Example                                             |
-| ---------------------------------------------------- | --------------------------------------------------- |
-| `email`                                              | customer Gmail (To)                                 |
-| `order_id`                                           | `ORD-…`                                             |
-| `order_date`                                         | `2 December 2026`                                   |
-| `customer_name`                                      | Full name                                           |
-| `status_message`                                     | Status text                                         |
-| `orders[]`                                           | `image_url`, `name`, `units`, `size_label`, `price` |
-| `cost_shipping` / `cost_tax` / `cost_total`          | `Rs. 249`                                           |
-| `shipping_address`, `payment_method`, `website_link` | …                                                   |
+```json
+{
+  "shopId": "YOUR_SHOP_ID",
+  "customer": { "name": "…", "email": "customer@gmail.com", "phone": "…" },
+  "shippingAddress": "…",
+  "paymentMethod": "COD",
+  "items": […],
+  "sendEmail": true
+}
+```
 
-Optional extra: `html_content` (full HTML). Existing template ignores it unless you change Content to `{{{html_content}}}`.
+---
 
-## Admin behaviour
+## Why not EmailJS + Gmail?
 
-| State      | UI                                                                    |
-| ---------- | --------------------------------------------------------------------- |
-| Never sent | Badge **Not sent** · **Send confirmation email**                      |
-| Sent       | Badge **Email sent** (+ time, ×count) · **Resend confirmation email** |
+|       | EmailJS + Gmail      | Resend + domain         |
+| ----- | -------------------- | ----------------------- |
+| Inbox | Aksar spam           | SPF/DKIM → reliable     |
+| From  | Personal Gmail       | `orders@yourdomain.com` |
+| Scale | Weak for shop orders | Built for transactional |
 
-Fields: `confirmationEmailSent`, `confirmationEmailSentAt`, `confirmationEmailCount`.
+EmailJS env (`EMAILJS_*`) optional fallback — Resend prefer karo.
+
+---
+
+## Admin (POS)
+
+| State      | UI                           |
+| ---------- | ---------------------------- |
+| Never sent | Not sent · Send confirmation |
+| Sent       | Email sent · Resend          |
+
+---
+
+## Related
+
+- Orders API: [`WEBSITE_ORDERS_REVIEWS.md`](./WEBSITE_ORDERS_REVIEWS.md)
