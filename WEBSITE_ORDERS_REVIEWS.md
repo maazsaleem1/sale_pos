@@ -46,7 +46,9 @@ Content-Type: application/json
 ```
 
 Server sets: `orderNumber` (`ORD-…`), `status: "Pending"`.  
-Email: agar POS pe `EMAILJS_*` set ho to customer ko designed confirmation HTML jati hai  
+Email: agar POS pe `EMAILJS_*` set ho to customer ko designed confirmation HTML jati hai.  
+**Owner alert:** same time owner ko bhi “New order” email (set `OWNER_NOTIFY_EMAIL` — details `EMAIL_ORDER_TEMPLATE.md`).  
+
 (`EMAIL_ORDER_TEMPLATE.md`). Admin pe **Email sent** dikhta hai; dubara bhejne ke liye **Resend**.
 
 ### Status flow (admin)

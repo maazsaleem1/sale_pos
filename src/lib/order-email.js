@@ -324,39 +324,33 @@ export function buildOrderConfirmationHtml(params, lineItems, cost) {
 </html>`;
 }
 
-/**
- * Send via EmailJS REST (optional). Needs env:
- * EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, EMAILJS_PUBLIC_KEY
- * Optional: EMAILJS_PRIVATE_KEY for server sends
- *
- * EmailJS template body should be only: {{{html_content}}}
- */
-export async function sendOrderConfirmationEmail(order, shop) {
-  const email = order?.customer?.email;
-  if (!email) {
-    throw new Error("Customer email is required");
-  }
-
+function getEmailJsConfig() {
   const serviceId = process.env.EMAILJS_SERVICE_ID;
   const templateId = process.env.EMAILJS_TEMPLATE_ID;
   const publicKey = process.env.EMAILJS_PUBLIC_KEY;
   const privateKey = process.env.EMAILJS_PRIVATE_KEY;
-
   if (!serviceId || !templateId || !publicKey) {
+    return null;
+  }
+  return { serviceId, templateId, publicKey, privateKey };
+}
+
+async function sendViaEmailJs(templateParams) {
+  const cfg = getEmailJsConfig();
+  if (!cfg) {
     return {
       skipped: true,
       reason: "EmailJS not configured (set EMAILJS_* env vars)",
     };
   }
 
-  const templateParams = formatOrderForEmail(order, shop);
   const body = {
-    service_id: serviceId,
-    template_id: templateId,
-    user_id: publicKey,
+    service_id: cfg.serviceId,
+    template_id: cfg.templateId,
+    user_id: cfg.publicKey,
     template_params: templateParams,
   };
-  if (privateKey) body.accessToken = privateKey;
+  if (cfg.privateKey) body.accessToken = cfg.privateKey;
 
   const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
     method: "POST",
@@ -370,6 +364,181 @@ export async function sendOrderConfirmationEmail(order, shop) {
   }
 
   return { ok: true };
+}
+
+function posAdminBaseUrl() {
+  if (process.env.NEXT_PUBLIC_APP_URL) {
+    return process.env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
+  }
+  if (process.env.NEXTAUTH_URL) {
+    return process.env.NEXTAUTH_URL.replace(/\/$/, "");
+  }
+  if (process.env.VERCEL_URL) {
+    return `https://${process.env.VERCEL_URL}`.replace(/\/$/, "");
+  }
+  return "http://localhost:3001";
+}
+
+/**
+ * Resolve where to send the shop-owner new-order alert.
+ * Priority: OWNER_NOTIFY_EMAIL → owner user email → NEXT_PUBLIC_SUPPORT_EMAIL
+ */
+export function resolveOwnerNotifyEmail(shop, ownerUser) {
+  const fromEnv = String(process.env.OWNER_NOTIFY_EMAIL || "").trim();
+  if (fromEnv) return fromEnv;
+  const fromUser = String(ownerUser?.email || "").trim();
+  if (fromUser) return fromUser;
+  const fromSupport = String(
+    process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "",
+  ).trim();
+  if (fromSupport) return fromSupport;
+  return null;
+}
+
+export function buildOwnerNewOrderHtml(params, lineItems) {
+  const itemsHtml = (lineItems || [])
+    .map(
+      (item) => `
+      <tr>
+        <td style="padding:10px 0;border-bottom:1px solid #ececec;font-size:14px;color:#111;">
+          ${escapeHtml(item.name)}
+          ${
+            item.meta
+              ? `<div style="font-size:12px;color:#777;margin-top:2px;">${escapeHtml(item.meta)}</div>`
+              : ""
+          }
+          <div style="font-size:12px;color:#777;">Qty: ${escapeHtml(item.units)}</div>
+        </td>
+        <td style="padding:10px 0;border-bottom:1px solid #ececec;font-size:14px;font-weight:600;text-align:right;color:#111;white-space:nowrap;">
+          ${escapeHtml(item.price)}
+        </td>
+      </tr>`,
+    )
+    .join("");
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>New website order</title>
+</head>
+<body style="margin:0;padding:0;background:#f3f3f3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f3f3;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.06);">
+          <tr>
+            <td style="background:#111111;padding:22px 28px;text-align:center;">
+              <div style="font-size:20px;font-weight:700;letter-spacing:0.08em;color:#ffffff;text-transform:uppercase;">${escapeHtml(params.brand_name)}</div>
+              <div style="margin-top:4px;font-size:12px;color:#cfcfcf;">New website order</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 28px 8px;text-align:center;">
+              <h1 style="margin:0 0 8px;font-size:22px;font-weight:700;color:#111;">New order received</h1>
+              <p style="margin:0;font-size:14px;color:#666;">A customer placed an order on your website.</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 28px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f7f7;border-radius:10px;">
+                <tr>
+                  <td style="padding:16px 18px;">
+                    <div style="font-size:13px;color:#666;margin-bottom:8px;"><strong style="color:#111;">Order number:</strong> #${escapeHtml(params.order_id)}</div>
+                    <div style="font-size:13px;color:#666;margin-bottom:8px;"><strong style="color:#111;">Order date:</strong> ${escapeHtml(params.order_date)}</div>
+                    <div style="font-size:13px;color:#666;margin-bottom:8px;"><strong style="color:#111;">Total:</strong> ${escapeHtml(params.cost_total)}</div>
+                    <div style="font-size:13px;color:#666;"><strong style="color:#111;">Payment:</strong> ${escapeHtml(params.payment_method)}</div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:8px 28px;">
+              <div style="font-size:13px;font-weight:700;color:#111;margin-bottom:6px;">Customer</div>
+              <div style="font-size:14px;line-height:1.55;color:#555;">
+                ${escapeHtml(params.customer_name)}<br />
+                ${escapeHtml(params.email)}<br />
+                ${escapeHtml(params.customer_phone || "—")}<br />
+                ${escapeHtml(params.shipping_address)}
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:8px 28px 4px;">
+              <h2 style="margin:0 0 8px;font-size:16px;font-weight:700;color:#111;">Items</h2>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                ${itemsHtml}
+              </table>
+              <div style="margin-top:12px;font-size:16px;font-weight:700;text-align:right;">Total ${escapeHtml(params.cost_total)}</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 28px;">
+              <a href="${escapeHtml(params.pos_order_link)}" style="display:block;text-align:center;background:#111111;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;letter-spacing:0.04em;padding:14px 18px;border-radius:8px;">
+                Open in POS → Online orders
+              </a>
+            </td>
+          </tr>
+          <tr>
+            <td style="background:#111111;padding:18px 28px;text-align:center;">
+              <div style="font-size:12px;color:#9a9a9a;">Owner alert · ${escapeHtml(params.brand_name)}</div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+/**
+ * Send via EmailJS REST (optional). Needs env:
+ * EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, EMAILJS_PUBLIC_KEY
+ * Optional: EMAILJS_PRIVATE_KEY for server sends
+ *
+ * EmailJS template body should be only: {{{html_content}}}
+ * Template "To" email field must use {{email}}
+ */
+export async function sendOrderConfirmationEmail(order, shop) {
+  const email = order?.customer?.email;
+  if (!email) {
+    throw new Error("Customer email is required");
+  }
+
+  const templateParams = formatOrderForEmail(order, shop);
+  return sendViaEmailJs(templateParams);
+}
+
+/**
+ * Alert shop owner that a new website order arrived.
+ * Same EmailJS service/template; `email` = owner address; different html_content.
+ */
+export async function sendOwnerNewOrderEmail(order, shop, ownerEmail) {
+  const to = String(ownerEmail || "").trim();
+  if (!to) {
+    return {
+      skipped: true,
+      reason:
+        "Owner notify email not set (OWNER_NOTIFY_EMAIL, owner user email, or NEXT_PUBLIC_SUPPORT_EMAIL)",
+    };
+  }
+
+  const customerParams = formatOrderForEmail(order, shop);
+  const lineItems = customerParams.orders || [];
+  const params = {
+    ...customerParams,
+    email: to,
+    to_email: to,
+    owner_email: to,
+    alert_type: "new_order",
+    pos_order_link: `${posAdminBaseUrl()}/online-orders`,
+  };
+  params.html_content = buildOwnerNewOrderHtml(params, lineItems);
+
+  return sendViaEmailJs(params);
 }
 
 export { DEFAULT_SHIPPING_PKR, STATUS_MESSAGES, STATUS_BADGE };

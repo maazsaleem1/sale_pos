@@ -4,6 +4,7 @@ import Product from "@/models/Product";
 import ProductVariant from "@/models/ProductVariant";
 import StockMovement from "@/models/StockMovement";
 import Shop from "@/models/Shop";
+import User from "@/models/User";
 import { isShopAccessActive } from "@/lib/permissions";
 import {
   ensureCostLayers,
@@ -13,7 +14,9 @@ import {
 import {
   DEFAULT_SHIPPING_PKR,
   getOrderCostBreakdown,
+  resolveOwnerNotifyEmail,
   sendOrderConfirmationEmail,
+  sendOwnerNewOrderEmail,
 } from "@/lib/order-email";
 
 const NEXT_STATUS = {
@@ -33,11 +36,28 @@ async function assertShopPublic(shopId) {
     throw new Error("Valid shopId is required");
   }
   const shop = await Shop.findById(shopId)
-    .select("shopName marketName phone accessStatus accessEndDate")
+    .select(
+      "shopName marketName phone accessStatus accessEndDate ownerUserId ownerName",
+    )
     .lean();
   if (!shop) throw new Error("Shop not found");
   if (!isShopAccessActive(shop)) throw new Error("Shop catalog unavailable");
   return shop;
+}
+
+async function notifyOwnerNewOrder(order, shop) {
+  let ownerUser = null;
+  if (shop?.ownerUserId) {
+    ownerUser = await User.findById(shop.ownerUserId)
+      .select("email name")
+      .lean();
+  }
+  const ownerEmail = resolveOwnerNotifyEmail(shop, ownerUser);
+  try {
+    return await sendOwnerNewOrderEmail(order, shop, ownerEmail);
+  } catch (err) {
+    return { error: err.message };
+  }
 }
 
 async function markConfirmationEmailSent(orderId) {
@@ -103,6 +123,7 @@ export async function createOnlineOrder(data) {
   });
 
   let emailResult = null;
+  let ownerEmailResult = null;
   let orderOut = order.toObject();
   if (data.sendEmail !== false) {
     try {
@@ -115,7 +136,14 @@ export async function createOnlineOrder(data) {
     }
   }
 
-  return { order: orderOut, email: emailResult };
+  // Always try owner alert on new website orders (independent of customer email)
+  ownerEmailResult = await notifyOwnerNewOrder(orderOut, shop);
+
+  return {
+    order: orderOut,
+    email: emailResult,
+    ownerEmail: ownerEmailResult,
+  };
 }
 
 export async function listOnlineOrders(shopId, { status, q } = {}) {
